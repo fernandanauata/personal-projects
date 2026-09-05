@@ -7,11 +7,11 @@ and open a stop for its accessibility status, routes served, fare zone, and
 a link to its live TransLink schedule.
 
 This is a rewrite of an earlier Google Maps + Knockout version of the same
-project — see [What changed](#what-changed) below for why.
+project — see [what changed](#what-changed) below for why.
 
 ### Open the project
 
-Live site: https://fernandanauata.github.io/Courses/frontend-nanodegree/09-Project-Neighborhood-Map/Project-Neighborhood-Map/
+Live site:  https://fernandanauata.github.io/accessible-bus-stops-vancouver/
 
 To run locally, this is a static site with no build step, but it does fetch
 `data/stops.json` and load ES modules, so it needs to be served over HTTP
