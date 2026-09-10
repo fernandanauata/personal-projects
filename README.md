@@ -7,7 +7,7 @@ and open a stop for its accessibility status, routes served, fare zone, and
 a link to its live TransLink schedule.
 
 This is a rewrite of an earlier Google Maps + Knockout version of the same
-project — see [what changed](#what-changed) below for why.
+project, see [what changed](#what-changed) below for why.
 
 ### Open the project
 
