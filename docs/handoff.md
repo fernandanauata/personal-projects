@@ -12,7 +12,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>0 · Planning</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>1a · Counting</td><td>Complete</td><td>12,000 context tokens</td><td>Pending user measurement</td></tr>
 <tr><td>Persistence fix</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
-<tr><td>Pages and wake lock</td><td>Implemented</td><td>Unbudgeted</td><td>Unavailable</td></tr>
+<tr><td>Pages and wake lock</td><td>Deployed</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>1b · Offline install</td><td>Planned</td><td>11,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1c · MVP screens</td><td>Planned</td><td>18,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1d · Usability iteration</td><td>Planned</td><td>12,000 context tokens</td><td>Pending</td></tr>
@@ -95,7 +95,7 @@ All 14 unit tests passed, including restoration and Undo after reopening the dat
 
 Pages deployment moved forward from 1b. Wake lock behavior and the preference moved forward from 1c. The Counter owns the lock while visible and enabled, releases it on exit or when turned off, and requests it again when Safari returns to the foreground. The toggle defaults to on and remembers the choice. Move the control to Settings in 1c and keep the lock tied to the Counter.
 
-All 14 local tests passed, including persistence after reopening IndexedDB. TypeScript checking and the production build passed. Actual context growth is unavailable. The iPhone Safari checks above are pending.
+All 14 local tests passed, including persistence after reopening IndexedDB. TypeScript checking and the production build passed. GitHub Actions deployed successfully. On the live Pages URL, a desktop browser reload restored the saved count, Undo, and the off preference. Actual context growth is unavailable. The iPhone Safari checks above are pending.
 
 ### First steps for 1b
 
