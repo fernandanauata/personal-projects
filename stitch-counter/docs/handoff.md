@@ -2,7 +2,7 @@
 
 ## Repo and status
 
-Phase 0 committed the planning files on `main`. Session 1a delivered the first runnable Counter. Paths are relative to the repo root.
+Phase 0 committed the planning files on `main`. Session 1a delivered the first runnable Counter. App paths are relative to the `stitch-counter/` directory unless stated otherwise.
 
 <table>
 <thead>
@@ -70,7 +70,7 @@ On iPhone 13 Pro, open the Pages URL in Safari. With Keep screen awake enabled, 
 
 ### Session 1a result
 
-Session 1a shipped a single in memory Counter using Vite, Preact, and TypeScript. The screen starts at round 1 with a target of 24 and auto advance off. It supports Add stitch, Undo, Next round, confirmed Reset round, default target edits, and an auto advance toggle. At the end of 1a, refresh started a fresh counter. Use Node 22.18 or later in the 22 series, or Node 24 or later. Run `npm ci` and `npm run dev`, then open the local URL Vite prints.
+Session 1a shipped a single in memory Counter using Vite, Preact, and TypeScript. The screen starts at round 1 with a target of 24 and auto advance off. It supports Add stitch, Undo, Next round, confirmed Reset round, default target edits, and an auto advance toggle. At the end of 1a, refresh started a fresh counter. Use Node 22.18 or later in the 22 series, or Node 24 or later. From `stitch-counter/`, run `npm ci` and `npm run dev`, then open the local URL Vite prints.
 
 The pure transition module uses a versioned state with project and counter IDs. It tracks the latest 50 counting positions. Undo restores position under the current settings. The logic supports per round overrides. The screen exposes the default target. Completion is emitted when an Add stitch lands exactly on the effective target. The screen holds that cue through auto advance and clears it on the next state change. Targets use positive safe integers and round and count stay within the safe integer range.
 
@@ -96,6 +96,10 @@ All 14 unit tests passed, including restoration and Undo after reopening the dat
 Pages deployment moved forward from 1b. Wake lock behavior and the preference moved forward from 1c. The Counter owns the lock while visible and enabled, releases it on exit or when turned off, and requests it again when Safari returns to the foreground. The toggle defaults to on and remembers the choice. Move the control to Settings in 1c and keep the lock tied to the Counter.
 
 All 14 local tests passed, including persistence after reopening IndexedDB. TypeScript checking and the production build passed. GitHub Actions deployed successfully. On the live Pages URL, a desktop browser reload restored the saved count, Undo, and the off preference. Actual context growth is unavailable. The iPhone Safari checks above are pending.
+
+### Repository move verification
+
+In the new checkout, dependency installation, all 14 tests, TypeScript checking, and the production build passed. The permanent Pages URL served the Counter. Actual context growth was unavailable.
 
 ### First steps for 1b
 
