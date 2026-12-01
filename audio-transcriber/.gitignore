@@ -1,0 +1,11 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Local configuration and outputs
+.env.*
+!.env.example
+/recordings/
+/transcripts/
