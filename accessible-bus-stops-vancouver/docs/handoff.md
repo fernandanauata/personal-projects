@@ -18,7 +18,7 @@ Use this table for implementation scope and the [repair plan](repair-plan.md) fo
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Repair TransLink bus stop links and route rail platforms and SeaBus terminals to official schedules. Hide stale countdowns. Fix the README’s local setup path. See plan section 1 and the local setup item in section 4. | Not started |
+| 1 | Repair TransLink bus stop links and route rail platforms and SeaBus terminals to official schedules. Hide stale countdowns. Fix the README’s local setup path. See plan section 1 and the local setup item in section 4. | Complete (2026-12-01) |
 | 2 | Implement plan section 2. Build departures by actual service date, display Vancouver times, handle overnight service, and distinguish the schedule states. | Not started |
 | 3 | Add daily and manual data refresh to the existing root workflow. Keep search and the stop list usable if the map fails to load. | Not started |
 
@@ -33,6 +33,20 @@ Use this table for implementation scope and the [repair plan](repair-plan.md) fo
 - Check the Google Cloud and OpenWeatherMap dashboards for legacy project keys and revoke obsolete ones.
 - Open the LinkedIn, ArtStation, and Esri documentation links in a regular browser and confirm that each lands on the intended page.
 
+## Phase 1 release check
+
+Opened each schedule link from the app in Chrome using the README’s local server commands from the `personal-projects` root.
+
+| App stop | Confirmed TransLink destination |
+|---|---|
+| 50001 | [Westbound Davie St @ Bidwell St](https://www.translink.ca/schedules-and-maps/stop/50001/schedule) |
+| 60240 | [Lenora Rd @ Melmore Rd](https://www.translink.ca/schedules-and-maps/stop/60240/schedule) |
+| 58000 | [Stadium-Chinatown Station](https://www.translink.ca/schedules-and-maps/station/stadium-chinatown/schedule) |
+| 57961 | [SeaBus departures from Lonsdale Quay](https://www.translink.ca/schedules-and-maps/seabus) |
+| 57952 | [West Coast Express timetable for Mission City](https://www.translink.ca/schedules-and-maps/west-coast-express) |
+
+Stop data was regenerated from TransLink GTFS Static covering September 7, 2026 through January 3, 2027. It now includes parent stations and route-derived modes. The stop panels showed the temporary unavailability message and made no timetable requests. The missing bus code fallback also passed a direct check.
+
 ## Next session starts here
 
-Start Phase 1. Read section 1 and the local setup item in section 4 of the repair plan, then trace the schedule link and countdown in `js/stops.js` and `js/ui/stopDetail.js`. Verify that stops `50001`, `60240`, and `58000` and a SeaBus terminal open the correct official schedule destinations. Confirm the stale countdowns are hidden and the README commands work from the repository root. Update this handoff and the changelog before ending the session.
+Start Phase 2 in section 2 of the [repair plan](repair-plan.md). The existing departure builder and shards are available for reference. Restore in-app departures after the timetable resolves actual Vancouver service dates and distinguishes unavailable data from days with no service.

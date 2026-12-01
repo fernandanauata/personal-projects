@@ -1,10 +1,10 @@
 ## Accessible Bus Stops — Vancouver, BC
 
-An interactive, map-first Leaflet application showing every TransLink bus
-and rail stop across Metro Vancouver, with wheelchair accessibility as the
+An interactive, map-first Leaflet application showing TransLink bus, rail,
+and SeaBus stops across Metro Vancouver, with wheelchair accessibility as the
 primary lens: filter to accessible-only stops, search by name/number/route,
 and open a stop for its accessibility status, routes served, fare zone, and
-a link to its live TransLink schedule.
+a link to its official TransLink schedule.
 
 This is a rewrite of an earlier Google Maps + Knockout version of the same
 project, see [what changed](#what-changed) below for why.
@@ -18,7 +18,8 @@ To run locally, this is a static site with no build step, but it does fetch
 (not opened as a `file://` URL):
 
 ```bash
-cd Project-Neighborhood-Map
+# From the personal-projects repository root
+cd accessible-bus-stops-vancouver
 python3 -m http.server 8080
 # then open http://localhost:8080
 ```
@@ -32,8 +33,7 @@ python3 -m http.server 8080
   **Stops without confirmed accessibility** are smaller, muted pins.
 - Click a marker, or a row in the sidebar list, to open a detail panel with
   the stop's name, number, coordinates, accessibility status, fare zone,
-  the routes that serve it, its next few **scheduled departures**, and a
-  link to its live schedule on translink.ca.
+  the routes that serve it, and a link to its official TransLink schedule.
 - **Find Near Me** uses the browser's Geolocation API to center the map on
   you, show a radius circle (500 m – 3 km, adjustable), filter the sidebar
   list to stops inside it, and sort that list by actual distance.
@@ -65,23 +65,9 @@ node tools/build-data.mjs
 Route and stop data used in this project is provided by permission of
 TransLink.
 
-**Scheduled departures** (shown in the stop detail panel) come from the same
-feed, resolved for a representative weekday the same way any GTFS consumer
-resolves "what's running today" — `calendar.txt`'s weekly pattern, adjusted
-by `calendar_dates.txt`'s per-date exceptions (TransLink expresses most
-service through exceptions rather than the weekly pattern). This is the
-**published timetable, not live vehicle tracking** — TransLink's real-time
-API (RTTI) needs a registered key and has no browser CORS, so it isn't
-reachable from this static site without a server-side proxy; the "View live
-schedule" link covers that instead. [tools/build-departures.mjs](tools/build-departures.mjs)
-builds this dataset, sharded into 60 files by `stop_id % 60` under
-`data/departures/` (~7 MB total) so the app only fetches the one shard for
-a stop someone actually opens, rather than the whole system's schedule
-upfront. Regenerate it any time with:
-
-```bash
-node tools/build-departures.mjs
-```
+In-app scheduled departures are temporarily unavailable. Open the stop
+detail panel and choose **View schedule on TransLink** for the official
+schedule.
 
 ### What changed
 
@@ -124,13 +110,13 @@ js/
   map.js          Leaflet + marker clustering + basemap theme, as a small API
   stops.js        stop data helpers (accessibility, search matching, URLs)
   geo.js          geolocation promise wrapper, haversine distance/formatting
-  departures.js   lazy, sharded fetch of scheduled-departures data
+  departures.js   scheduled-departure shard loader (currently inactive)
   weather.js      Open-Meteo current-conditions fetch
   util.js         escapeHtml / debounce
   ui/
     filterBar.js  search box, accessibility toggle, Find Near Me, legend
     stopList.js   the sidebar stop list
-    stopDetail.js the stop detail panel (facts + scheduled departures)
+    stopDetail.js the stop detail panel (facts and official schedule link)
 data/
   stops.json            generated stop dataset (see tools/build-data.mjs)
   departures/            generated scheduled-departures shards (see

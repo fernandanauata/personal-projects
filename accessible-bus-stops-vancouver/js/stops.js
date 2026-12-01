@@ -25,8 +25,19 @@ export function splitStopName(name) {
     : { direction: null, place: name };
 }
 
+const SCHEDULES = 'https://www.translink.ca/schedules-and-maps';
+
 export function scheduleUrl(stop) {
-  return `https://translink.ca/schedules-and-maps/stop/${encodeURIComponent(stop.code)}/schedule`;
+  if (stop.mode === 'seabus') return `${SCHEDULES}/seabus`;
+  if (stop.mode === 'west-coast-express') return `${SCHEDULES}/west-coast-express`;
+  if (stop.mode === 'skytrain') {
+    if (stop.stationSchedulePath) return new URL(stop.stationSchedulePath, SCHEDULES).href;
+    return `${SCHEDULES}/skytrain`;
+  }
+  if (stop.mode === 'bus' && stop.code) {
+    return `${SCHEDULES}/stop/${encodeURIComponent(stop.code)}/schedule`;
+  }
+  return SCHEDULES;
 }
 
 export function matchesQuery(stop, rawQuery) {

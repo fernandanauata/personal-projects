@@ -37,6 +37,7 @@ export function createStopList(root, { onSelect, onHover }) {
     const selected = stop.id === selectedId;
     const active = index === activeIndex;
     const routePreview = stop.routes.slice(0, 4).join(', ');
+    const metadata = [stop.code && `#${stop.code}`, routePreview].filter(Boolean).join(' · ');
     const distanceM = distanceById?.get(stop.id);
     const distanceChip = distanceM != null ? `<span class="stop-row__distance">${formatDistance(distanceM)}</span>` : '';
     const classes = ['stop-row', selected && 'is-selected', active && 'is-active'].filter(Boolean).join(' ');
@@ -47,7 +48,7 @@ export function createStopList(root, { onSelect, onHover }) {
         <span class="stop-row__badge ${accessible ? 'is-accessible' : 'is-limited'}" aria-hidden="true">${accessibilityGlyph(accessible)}</span>
         <span class="stop-row__text">
           <span class="stop-row__name">${direction ? `<em>${direction}</em> ` : ''}${escapeHtml(place)}</span>
-          <span class="stop-row__meta">#${escapeHtml(stop.code)}${routePreview ? ` · ${escapeHtml(routePreview)}` : ''}</span>
+          <span class="stop-row__meta">${escapeHtml(metadata)}</span>
         </span>
         ${distanceChip}
       </div>`;
