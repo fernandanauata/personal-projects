@@ -13,7 +13,7 @@ Bug game is a web game and a recriation of the clasic arcade game Frogger! It wa
 
 ## How to play
 
-* Download this project and open the index.html or click this [link](https://www.game.com)
+* Download this project and open the index.html or click this [link](https://fernandanauata.github.io/personal-projects/arcade-game-clone/)
 * To move the character you'll use the arrow keys
 * Do **not** touch the bugs or you'll lose
 * Get to the water to **win**!
