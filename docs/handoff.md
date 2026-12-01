@@ -72,7 +72,7 @@ Vite, Preact, and TypeScript run a single in memory Counter. The screen starts a
 
 The pure transition module uses a versioned state with project and counter IDs. It tracks the latest 50 counting positions. Undo restores position under the current settings. The logic supports per round overrides. The screen exposes the default target. Completion is emitted when an Add stitch lands exactly on the effective target. The screen holds that cue through auto advance and clears it on the next state change. Targets use positive safe integers and round and count stay within the safe integer range.
 
-All 11 tests passed, including six shared JSON scenarios in `tests/transitions.json`. TypeScript checking and the Vite production build passed. Browser click through is pending.
+All 11 tests passed, including six shared JSON scenarios in `tests/transitions.json`. TypeScript checking and the Vite production build passed. The Vite development scan and transform both use Preact JSX. A fresh scan succeeded and the development server served the Counter module with Preact. Browser click through is pending.
 
 ### Open questions for the transition review
 
