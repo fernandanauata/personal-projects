@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "Manual counting completes exactly at target and can go over",
+      "defaultTarget": 2,
+      "steps": [
+        { "action": { "type": "add" }, "round": 1, "count": 1, "target": 2, "completedRound": null },
+        { "action": { "type": "add" }, "round": 1, "count": 2, "target": 2, "completedRound": 1 },
+        { "action": { "type": "add" }, "round": 1, "count": 3, "target": 2, "completedRound": null, "overage": 1 },
+        { "action": { "type": "undo" }, "round": 1, "count": 2, "target": 2, "completedRound": null }
+      ]
+    },
+    {
+      "name": "One Undo restores the position before automatic advance",
+      "defaultTarget": 24,
+      "position": { "round": 3, "count": 23 },
+      "autoAdvance": true,
+      "steps": [
+        { "action": { "type": "add" }, "round": 4, "count": 0, "target": 24, "completedRound": 3 },
+        { "action": { "type": "undo" }, "round": 3, "count": 23, "target": 24, "completedRound": null }
+      ]
+    },
+    {
+      "name": "Early advance and reset each save one Undo",
+      "defaultTarget": 24,
+      "position": { "round": 1, "count": 5 },
+      "steps": [
+        { "action": { "type": "nextRound" }, "round": 2, "count": 0, "target": 24, "completedRound": null },
+        { "action": { "type": "resetRound" }, "round": 2, "count": 0, "target": 24, "completedRound": null },
+        { "action": { "type": "undo" }, "round": 1, "count": 5, "target": 24, "completedRound": null },
+        { "action": { "type": "resetRound" }, "round": 1, "count": 0, "target": 24, "completedRound": null },
+        { "action": { "type": "undo" }, "round": 1, "count": 5, "target": 24, "completedRound": null },
+        { "action": { "type": "undo" }, "round": 1, "count": 5, "target": 24, "completedRound": null }
+      ]
+    },
+    {
+      "name": "Target edits preserve position with manual advance",
+      "defaultTarget": 24,
+      "steps": [
+        { "action": { "type": "add" }, "round": 1, "count": 1, "target": 24, "completedRound": null },
+        { "action": { "type": "setDefaultTarget", "target": 1 }, "round": 1, "count": 1, "target": 1, "completedRound": null },
+        { "action": { "type": "undo" }, "round": 1, "count": 0, "target": 1, "completedRound": null },
+        { "action": { "type": "add" }, "round": 1, "count": 1, "target": 1, "completedRound": 1 }
+      ]
+    },
+    {
+      "name": "Target edits preserve position with auto advance and allow a future completion",
+      "defaultTarget": 24,
+      "position": { "round": 1, "count": 5 },
+      "autoAdvance": true,
+      "steps": [
+        { "action": { "type": "setDefaultTarget", "target": 5 }, "round": 1, "count": 5, "target": 5, "completedRound": null },
+        { "action": { "type": "setDefaultTarget", "target": 4 }, "round": 1, "count": 5, "target": 4, "overage": 1, "completedRound": null },
+        { "action": { "type": "add" }, "round": 1, "count": 6, "target": 4, "overage": 2, "completedRound": null },
+        { "action": { "type": "setDefaultTarget", "target": 7 }, "round": 1, "count": 6, "target": 7, "completedRound": null },
+        { "action": { "type": "add" }, "round": 2, "count": 0, "target": 7, "completedRound": 1 }
+      ]
+    },
+    {
+      "name": "Round overrides apply on entry and survive Undo",
+      "defaultTarget": 24,
+      "position": { "round": 1, "count": 1 },
+      "steps": [
+        { "action": { "type": "setRoundTarget", "round": 1, "target": 2 }, "round": 1, "count": 1, "target": 2, "completedRound": null },
+        { "action": { "type": "setRoundTarget", "round": 2, "target": 3 }, "round": 1, "count": 1, "target": 2, "completedRound": null },
+        { "action": { "type": "setAutoAdvance", "enabled": true }, "round": 1, "count": 1, "target": 2, "completedRound": null },
+        { "action": { "type": "add" }, "round": 2, "count": 0, "target": 3, "completedRound": 1 },
+        { "action": { "type": "undo" }, "round": 1, "count": 1, "target": 2, "completedRound": null },
+        { "action": { "type": "setRoundTarget", "round": 1, "target": null }, "round": 1, "count": 1, "target": 24, "completedRound": null }
+      ]
+    }
+  ]
+}
