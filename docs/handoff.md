@@ -11,7 +11,8 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tbody>
 <tr><td>0 · Planning</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>1a · Counting</td><td>Complete</td><td>12,000 context tokens</td><td>Pending user measurement</td></tr>
-<tr><td>1b · Offline install</td><td>Planned</td><td>18,000 context tokens</td><td>Pending</td></tr>
+<tr><td>Persistence fix</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
+<tr><td>1b · Offline install</td><td>Planned</td><td>14,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1c · MVP screens</td><td>Planned</td><td>20,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1d · Usability iteration</td><td>Planned</td><td>12,000 context tokens</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
@@ -29,7 +30,7 @@ Estimate new visible model context per fresh session. Count prompts, repo instru
 
 Use TypeScript, Vite, Preact, and IndexedDB. Preact handles shared UI state with less manual DOM wiring. IndexedDB lets the counter and history save in one transaction. localStorage would make writes synchronous and lacks transactions across records. The app runs entirely on device.
 
-The permanent app URL will be `https://<owner>.github.io/<repo>/`. Owner, repo slug, and exact URL are pending. Use a public GitHub repo and GitHub Actions as the Pages source. Deploy `dist/` on pushes to `main`. Set Vite base to `/<repo>/`. Keep manifest start URL, scope, icons, service worker scope, and cached URLs under that path. Use a database name and cache names unique to this project because Pages sites on the same owner host share an origin. Record the URL and database name in 1b. [GitHub Pages deployment guide](https://docs.github.com/en/get%2Dstarted/start%2Dyour%2Djourney/deploying%2Dyour%2Dwebsite%2Dautomatically)
+The permanent app URL will be `https://<owner>.github.io/<repo>/`. Owner, repo slug, and exact URL are pending. Use a public GitHub repo and GitHub Actions as the Pages source. Deploy `dist/` on pushes to `main`. Set Vite base to `/<repo>/`. Keep manifest start URL, scope, icons, service worker scope, and cached URLs under that path. Use a database name and cache names unique to this project because Pages sites on the same owner host share an origin. Record the permanent URL in 1b. The IndexedDB database is `fernandanauata.stitchcounter`. [GitHub Pages deployment guide](https://docs.github.com/en/get%2Dstarted/start%2Dyour%2Djourney/deploying%2Dyour%2Dwebsite%2Dautomatically)
 
 1. **Projects.** Show each project name, current round, and progress. Create, rename, duplicate, archive, restore, and confirm deletion.
 2. **Counter.** Give most of the screen to Add stitch. Show round, count against target, and remaining stitches or overage. Keep Undo, Next round, and Reset round outside the tap area.
@@ -54,7 +55,7 @@ Test on iPhone 17 Pro with iOS 27, installed from Pages. Cache the app shell on 
 ## Phase 1 sessions
 
 1. **1a. Counting and minimal Counter.** Touch package files, `index.html`, `vite.config.ts`, `src/counter.ts`, `src/main.tsx`, and `tests/`. Verify increment, one step Undo after auto advance, manual advance, reset, 50 step history, and target changes in both modes. Risk is ambiguity around transitions.
-2. **1b. Install and count offline.** Touch `src/storage.ts`, `src/main.tsx`, `public/`, `vite.config.ts`, and `.github/workflows/deploy.yml`. Ship basic creation and saving. Verify install, airplane mode relaunch, and exact persisted count and Undo on the phone. Risks are base path, worker scope, and cache updates. Repo creation and choosing the Pages source are quick by hand.
+2. **1b. Install and count offline.** Touch `public/`, `vite.config.ts`, and `.github/workflows/deploy.yml`. Ship install and offline access using the existing persisted counter. Verify install, airplane mode relaunch, and exact persisted count and Undo on the phone. Risks are base path, worker scope, and cache updates. Repo creation and choosing the Pages source are quick by hand.
 3. **1c. Finish the four screens.** Touch `src/screens/`, `src/storage.ts`, `src/main.tsx`, and related tests as needed. Verify project actions, rapid taps, backup round trip, invalid import, optional sound, and wake lock after backgrounding. Risks are failed writes and device behavior.
 4. **1d. Iterate from actual use.** Touch the affected UI, usability log, and backlog. If time allows, add `src/reminders.ts` and boundary tests. You can test faster by hand during two or three crochet sessions. Review the notes, make one pass, and repeat the crochet task. Risk is expanding MVP scope.
 
@@ -68,11 +69,19 @@ Test on iPhone 17 Pro with iOS 27, installed from Pages. Cache the app shell on 
 
 ### Session 1a result
 
-Vite, Preact, and TypeScript run a single in memory Counter. The screen starts at round 1 with a target of 24 and auto advance off. It supports Add stitch, Undo, Next round, confirmed Reset round, default target edits, and an auto advance toggle. Refresh starts a fresh counter. Use Node 22.18 or later in the 22 series, or Node 24 or later. Run `npm ci` and `npm run dev`, then open the local URL Vite prints.
+Session 1a shipped a single in memory Counter using Vite, Preact, and TypeScript. The screen starts at round 1 with a target of 24 and auto advance off. It supports Add stitch, Undo, Next round, confirmed Reset round, default target edits, and an auto advance toggle. At the end of 1a, refresh started a fresh counter. Use Node 22.18 or later in the 22 series, or Node 24 or later. Run `npm ci` and `npm run dev`, then open the local URL Vite prints.
 
 The pure transition module uses a versioned state with project and counter IDs. It tracks the latest 50 counting positions. Undo restores position under the current settings. The logic supports per round overrides. The screen exposes the default target. Completion is emitted when an Add stitch lands exactly on the effective target. The screen holds that cue through auto advance and clears it on the next state change. Targets use positive safe integers and round and count stay within the safe integer range.
 
 All 11 tests passed, including six shared JSON scenarios in `tests/transitions.json`. TypeScript checking and the Vite production build passed. The Vite development scan and transform both use Preact JSX. A fresh scan succeeded and the development server served the Counter module with Preact. Browser click through is pending.
+
+### Persistence fix result
+
+Persistence moved forward from 1b after the iPhone screen lock and wake test reset the counter. In 1a, any reload reset the in memory state. The cause of the reload on the phone is unverified.
+
+IndexedDB schema version 1 stores the versioned counter record. Counting actions and settings save in ordered transactions. Each counting mutation writes the position and Undo history together. The UI loads the saved record before rendering the Counter and shows an error while keeping the last saved count if a transaction fails.
+
+All 14 unit tests passed, including restoration and Undo after reopening the database, rapid action ordering, and rollback on an aborted save. TypeScript checking and the production build passed. Actual context growth was unavailable. Verify lock and wake and a Safari reload on the iPhone before proceeding with 1b.
 
 ### Open questions for the transition review
 
@@ -83,4 +92,4 @@ All 11 tests passed, including six shared JSON scenarios in `tests/transitions.j
 
 ### First steps for 1b
 
-Review the transitions and resolve the open questions first. Confirm the Pages owner, repo slug, and permanent URL. Define a unique IndexedDB database name and save the position and undo history in one transaction per action. Serialize writes and keep the last saved state visible on failure. Then set the Vite base, add the manifest and service worker, and deploy through GitHub Actions. Verify installation, offline relaunch, and exact recovery of count and Undo on iPhone. Creating the public repo and selecting GitHub Actions as the Pages source are quick to do by hand.
+Review the transitions and resolve the open questions first. Confirm the Pages owner, repo slug, and permanent URL. Set the Vite base, add the manifest and service worker, and deploy through GitHub Actions. Verify installation, offline relaunch, and exact recovery of count and Undo on iPhone. Creating the public repo and selecting GitHub Actions as the Pages source are quick to do by hand.

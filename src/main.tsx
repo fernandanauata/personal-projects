@@ -1,13 +1,12 @@
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
-import { createCounter, getProgress, isPositiveInteger, transition } from './counter.ts';
-import type { CounterAction, Transition } from './counter.ts';
+import { getProgress, isPositiveInteger } from './counter.ts';
+import type { CounterAction, CounterState, Transition } from './counter.ts';
+import { loadCounter, openCounterStorage, saveCounterAction } from './storage.ts';
 
-function Counter() {
-  const [result, setResult] = useState<Transition>(() => ({
-    state: createCounter('local-project', 'local-counter', 24),
-    completedRound: null,
-  }));
+function Counter({ db, initialState }: { db: IDBDatabase; initialState: CounterState }) {
+  const [result, setResult] = useState<Transition>({ state: initialState, completedRound: null });
+  const [saveFailed, setSaveFailed] = useState(false);
   const [targetDraft, setTargetDraft] = useState(String(result.state.settings.defaultTarget));
   const { state, completedRound } = result;
   const { round, count } = state.position;
@@ -15,10 +14,10 @@ function Counter() {
   const draftTarget = Number(targetDraft);
 
   function dispatch(action: CounterAction) {
-    setResult((previous) => {
-      const next = transition(previous.state, action);
-      return next.state === previous.state ? previous : next;
-    });
+    setSaveFailed(false);
+    void saveCounterAction(db, action).then((next) => {
+      if (next) setResult(next);
+    }, () => setSaveFailed(true));
   }
 
   return (
@@ -28,6 +27,8 @@ function Counter() {
       <output>{count} of {target} stitches</output>
       <p>{remaining} remaining{overage > 0 && `, ${overage} over target`}</p>
       <p class="cue" role="status">{completedRound !== null && `Round ${completedRound} complete`}</p>
+
+      {saveFailed && <p role="alert">Could not save that action. The last saved count is shown.</p>}
 
       <button class="add" disabled={count === Number.MAX_SAFE_INTEGER} onClick={() => dispatch({ type: 'add' })}>Add stitch</button>
       <div class="actions">
@@ -65,7 +66,10 @@ function Counter() {
         <input
           type="checkbox"
           checked={state.settings.autoAdvance}
-          onChange={(event) => dispatch({ type: 'setAutoAdvance', enabled: event.currentTarget.checked })}
+          onClick={(event) => {
+            event.preventDefault();
+            dispatch({ type: 'setAutoAdvance', enabled: event.currentTarget.checked });
+          }}
         />
         Auto advance
       </label>
@@ -73,4 +77,15 @@ function Counter() {
   );
 }
 
-render(<Counter />, document.getElementById('app')!);
+const app = document.getElementById('app')!;
+render(<p role="status">Loading counter…</p>, app);
+
+async function start() {
+  const db = await openCounterStorage();
+  const initialState = await loadCounter(db);
+  render(<Counter db={db} initialState={initialState} />, app);
+}
+
+void start().catch(() => {
+  render(<p role="alert">Could not load the saved counter. Reload the page to try again.</p>, app);
+});
