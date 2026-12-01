@@ -2,12 +2,14 @@ import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { getProgress, isPositiveInteger } from './counter.ts';
 import type { CounterAction, CounterState, Transition } from './counter.ts';
+import { useScreenWakeLock } from './wakeLock.ts';
 import { loadCounter, openCounterStorage, saveCounterAction } from './storage.ts';
 
 function Counter({ db, initialState }: { db: IDBDatabase; initialState: CounterState }) {
   const [result, setResult] = useState<Transition>({ state: initialState, completedRound: null });
   const [saveFailed, setSaveFailed] = useState(false);
   const [targetDraft, setTargetDraft] = useState(String(result.state.settings.defaultTarget));
+  const wakeLock = useScreenWakeLock();
   const { state, completedRound } = result;
   const { round, count } = state.position;
   const { target, remaining, overage } = getProgress(state);
@@ -73,6 +75,19 @@ function Counter({ db, initialState }: { db: IDBDatabase; initialState: CounterS
         />
         Auto advance
       </label>
+      <label class="auto">
+        <input
+          type="checkbox"
+          checked={wakeLock.enabled}
+          onChange={(event) => wakeLock.setPreference(event.currentTarget.checked)}
+        />
+        Keep screen awake
+      </label>
+      {wakeLock.enabled && wakeLock.unavailable && (
+        <small role="status">
+          Screen wake lock is unavailable. Try a longer Auto Lock time in Settings › Display &amp; Brightness › Auto Lock.
+        </small>
+      )}
     </main>
   );
 }

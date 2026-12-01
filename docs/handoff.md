@@ -12,8 +12,9 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>0 · Planning</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>1a · Counting</td><td>Complete</td><td>12,000 context tokens</td><td>Pending user measurement</td></tr>
 <tr><td>Persistence fix</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
-<tr><td>1b · Offline install</td><td>Planned</td><td>14,000 context tokens</td><td>Pending</td></tr>
-<tr><td>1c · MVP screens</td><td>Planned</td><td>20,000 context tokens</td><td>Pending</td></tr>
+<tr><td>Pages and wake lock</td><td>Implemented</td><td>Unbudgeted</td><td>Unavailable</td></tr>
+<tr><td>1b · Offline install</td><td>Planned</td><td>11,000 context tokens</td><td>Pending</td></tr>
+<tr><td>1c · MVP screens</td><td>Planned</td><td>18,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1d · Usability iteration</td><td>Planned</td><td>12,000 context tokens</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
@@ -30,7 +31,7 @@ Estimate new visible model context per fresh session. Count prompts, repo instru
 
 Use TypeScript, Vite, Preact, and IndexedDB. Preact handles shared UI state with less manual DOM wiring. IndexedDB lets the counter and history save in one transaction. localStorage would make writes synchronous and lacks transactions across records. The app runs entirely on device.
 
-The permanent app URL will be `https://<owner>.github.io/<repo>/`. Owner, repo slug, and exact URL are pending. Use a public GitHub repo and GitHub Actions as the Pages source. Deploy `dist/` on pushes to `main`. Set Vite base to `/<repo>/`. Keep manifest start URL, scope, icons, service worker scope, and cached URLs under that path. Use a database name and cache names unique to this project because Pages sites on the same owner host share an origin. Record the permanent URL in 1b. The IndexedDB database is `fernandanauata.stitchcounter`. [GitHub Pages deployment guide](https://docs.github.com/en/get%2Dstarted/start%2Dyour%2Djourney/deploying%2Dyour%2Dwebsite%2Dautomatically)
+The permanent app URL is https://fernandanauata.github.io/stitch-counter/ and its origin is `https://fernandanauata.github.io`. GitHub Actions builds and deploys `dist/` on pushes to `main`. The Vite base is `/stitch-counter/`. Keep manifest start URL, scope, icons, service worker scope, and cached URLs under that path. Use a database name and cache names unique to this project because Pages sites on the same owner host share an origin. The IndexedDB database remains `fernandanauata.stitchcounter`. Counts saved on a development URL belong to that origin.
 
 1. **Projects.** Show each project name, current round, and progress. Create, rename, duplicate, archive, restore, and confirm deletion.
 2. **Counter.** Give most of the screen to Add stitch. Show round, count against target, and remaining stitches or overage. Keep Undo, Next round, and Reset round outside the tap area.
@@ -50,13 +51,13 @@ The permanent app URL will be `https://<owner>.github.io/<repo>/`. Owner, repo s
 
 ### iPhone check
 
-Test on iPhone 17 Pro with iOS 27, installed from Pages. Cache the app shell on the first online load. Verify offline relaunch and exact recovery after closing mid round. WebKit fixed Screen Wake Lock for Home Screen apps in iOS 18.4. Device behavior still needs a hands on check. Request wake lock while Counter is visible, reacquire on return, and release when leaving or turning it off. If unavailable, show the status and suggest extending Auto Lock temporarily in iPhone Settings. [WebKit wake lock fix](https://bugs.webkit.org/show_bug.cgi?id=254545#c65)
+On iPhone 13 Pro, open the Pages URL in Safari. With Keep screen awake enabled, leave the Counter visible without touching the phone for longer than the Auto Lock time. Switch to another app, return to Safari, and repeat. Add stitches and note the round and count. Lock the phone with the side button, unlock it, reload Safari, and check that the round and count match. Toggle Keep screen awake off and reload to check that the preference persists. Installation and offline recovery checks follow in 1b.
 
 ## Phase 1 sessions
 
 1. **1a. Counting and minimal Counter.** Touch package files, `index.html`, `vite.config.ts`, `src/counter.ts`, `src/main.tsx`, and `tests/`. Verify increment, one step Undo after auto advance, manual advance, reset, 50 step history, and target changes in both modes. Risk is ambiguity around transitions.
-2. **1b. Install and count offline.** Touch `public/`, `vite.config.ts`, and `.github/workflows/deploy.yml`. Ship install and offline access using the existing persisted counter. Verify install, airplane mode relaunch, and exact persisted count and Undo on the phone. Risks are base path, worker scope, and cache updates. Repo creation and choosing the Pages source are quick by hand.
-3. **1c. Finish the four screens.** Touch `src/screens/`, `src/storage.ts`, `src/main.tsx`, and related tests as needed. Verify project actions, rapid taps, backup round trip, invalid import, optional sound, and wake lock after backgrounding. Risks are failed writes and device behavior.
+2. **1b. Install and count offline.** Touch `public/` and related tests as needed. Ship install and offline access using the existing persisted counter. Verify install, airplane mode relaunch, and exact persisted count and Undo on the phone. Risks are worker scope and cache updates.
+3. **1c. Finish the four screens.** Touch `src/screens/`, `src/storage.ts`, `src/main.tsx`, and related tests as needed. Verify project actions, rapid taps, backup round trip, invalid import, optional sound, and moving Keep screen awake to Settings. Risks are failed writes and device behavior.
 4. **1d. Iterate from actual use.** Touch the affected UI, usability log, and backlog. If time allows, add `src/reminders.ts` and boundary tests. You can test faster by hand during two or three crochet sessions. Review the notes, make one pass, and repeat the crochet task. Risk is expanding MVP scope.
 
 ## Later phases
@@ -90,6 +91,12 @@ All 14 unit tests passed, including restoration and Undo after reopening the dat
 * **Medium confidence, opinion.** The completion cue lasts until the next state change. Check whether this is enough time during rapid taps and whether changing a setting should dismiss the cue.
 * **High confidence, inference.** Enabling auto advance at or above target keeps the current position. Confirm that manual advance is the intended way forward in this case, since the next tap will go over target.
 
+### Pages and wake lock result
+
+Pages deployment moved forward from 1b. Wake lock behavior and the preference moved forward from 1c. The Counter owns the lock while visible and enabled, releases it on exit or when turned off, and requests it again when Safari returns to the foreground. The toggle defaults to on and remembers the choice. Move the control to Settings in 1c and keep the lock tied to the Counter.
+
+All 14 local tests passed, including persistence after reopening IndexedDB. TypeScript checking and the production build passed. Actual context growth is unavailable. The iPhone Safari checks above are pending.
+
 ### First steps for 1b
 
-Review the transitions and resolve the open questions first. Confirm the Pages owner, repo slug, and permanent URL. Set the Vite base, add the manifest and service worker, and deploy through GitHub Actions. Verify installation, offline relaunch, and exact recovery of count and Undo on iPhone. Creating the public repo and selecting GitHub Actions as the Pages source are quick to do by hand.
+Complete the iPhone Safari checks and review the transition questions. Add the manifest and service worker under the existing Pages base path. Verify installation, offline relaunch, and exact recovery of count and Undo on iPhone.
