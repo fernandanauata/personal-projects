@@ -20,12 +20,27 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+          cache-dependency-path: stitch-counter/package-lock.json
+
+      - name: Test and build stitch-counter
+        working-directory: stitch-counter
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Assemble site
+        run: |
+          mkdir -p site
+          cp index.html site/
+          cp -r stitch-counter/dist site/stitch-counter
+          cp -r arcade-game-clone site/arcade-game-clone
+          cp -r accessible-bus-stops-vancouver site/accessible-bus-stops-vancouver
+          rm -rf site/*/README.md site/accessible-bus-stops-vancouver/tools
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
 
   deploy:
     needs: build

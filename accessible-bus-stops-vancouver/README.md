@@ -11,7 +11,7 @@ project, see [what changed](#what-changed) below for why.
 
 ### Open the project
 
-Live site:  https://fernandanauata.github.io/accessible-bus-stops-vancouver/
+Live site:  https://fernandanauata.github.io/personal-projects/accessible-bus-stops-vancouver/
 
 To run locally, this is a static site with no build step, but it does fetch
 `data/stops.json` and load ES modules, so it needs to be served over HTTP
