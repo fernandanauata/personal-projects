@@ -2,7 +2,7 @@
 
 ## Repo and status
 
-Phase 0 committed the planning files on `main`. App work starts in 1a. Paths are relative to the repo root.
+Phase 0 committed the planning files on `main`. Session 1a delivered the first runnable Counter. Paths are relative to the repo root.
 
 <table>
 <thead>
@@ -10,7 +10,7 @@ Phase 0 committed the planning files on `main`. App work starts in 1a. Paths are
 </thead>
 <tbody>
 <tr><td>0 · Planning</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
-<tr><td>1a · Counting</td><td>Ready</td><td>12,000 context tokens</td><td>Pending</td></tr>
+<tr><td>1a · Counting</td><td>Complete</td><td>12,000 context tokens</td><td>Pending user measurement</td></tr>
 <tr><td>1b · Offline install</td><td>Planned</td><td>18,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1c · MVP screens</td><td>Planned</td><td>20,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1d · Usability iteration</td><td>Planned</td><td>12,000 context tokens</td><td>Pending</td></tr>
@@ -66,4 +66,21 @@ Test on iPhone 17 Pro with iOS 27, installed from Pages. Cache the app shell on 
 
 ## Next session
 
-Say “Read docs/handoff.md and start session 1a.” Confirm the checkout, scaffold Vite and Preact, and encode the counting contract in pure TypeScript and shared JSON fixtures. Build the minimal Counter against that module, then run tests and the build.
+### Session 1a result
+
+Vite, Preact, and TypeScript run a single in memory Counter. The screen starts at round 1 with a target of 24 and auto advance off. It supports Add stitch, Undo, Next round, confirmed Reset round, default target edits, and an auto advance toggle. Refresh starts a fresh counter. Use Node 22.18 or later in the 22 series, or Node 24 or later. Run `npm ci` and `npm run dev`, then open the local URL Vite prints.
+
+The pure transition module uses a versioned state with project and counter IDs. It tracks the latest 50 counting positions. Undo restores position under the current settings. The logic supports per round overrides. The screen exposes the default target. Completion is emitted when an Add stitch lands exactly on the effective target. The screen holds that cue through auto advance and clears it on the next state change. Targets use positive safe integers and round and count stay within the safe integer range.
+
+All 11 tests passed, including six shared JSON scenarios in `tests/transitions.json`. TypeScript checking and the Vite production build passed. Browser click through is pending.
+
+### Open questions for the transition review
+
+* **Medium confidence, inference.** Reset at zero is a no op and leaves the next Undo available. Confirm whether a reset at zero should ever consume a history step.
+* **Medium confidence, inference.** Undo, manual advance, and target edits do not emit a completion cue. Confirm whether returning to an exact target through Undo or editing the target should offer separate feedback.
+* **Medium confidence, opinion.** The completion cue lasts until the next state change. Check whether this is enough time during rapid taps and whether changing a setting should dismiss the cue.
+* **High confidence, inference.** Enabling auto advance at or above target keeps the current position. Confirm that manual advance is the intended way forward in this case, since the next tap will go over target.
+
+### First steps for 1b
+
+Review the transitions and resolve the open questions first. Confirm the Pages owner, repo slug, and permanent URL. Define a unique IndexedDB database name and save the position and undo history in one transaction per action. Serialize writes and keep the last saved state visible on failure. Then set the Vite base, add the manifest and service worker, and deploy through GitHub Actions. Verify installation, offline relaunch, and exact recovery of count and Undo on iPhone. Creating the public repo and selecting GitHub Actions as the Pages source are quick to do by hand.
