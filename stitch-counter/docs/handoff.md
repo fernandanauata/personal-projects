@@ -104,3 +104,13 @@ In the new checkout, dependency installation, all 14 tests, TypeScript checking,
 ### First steps for 1b
 
 Complete the iPhone Safari checks and review the transition questions. Add the manifest and service worker under the existing Pages base path. Verify installation, offline relaunch, and exact recovery of count and Undo on iPhone.
+
+### Shared crochet conversation review
+
+The [shared conversation](https://chatgpt.com/share/6b15cd1b%2D2190%2D83e8%2D8c8c%2D4efa85996e87) showed three useful levels of progress. Identical rounds can be checked off as a section, plain rounds can be counted stitch by stitch, and shaping rounds benefit from tracking repeats and distinct opening and closing steps.
+
+* **High confidence, inference.** The planned Setup screen can let the user enter a round range once with a shared target and instruction. Show the current instruction in Counter and preview changes in the next round. The transition module already supports individual round targets.
+* **Medium confidence, inference.** Prototype a repeat action after Setup. Show the active instruction and repeat number. Save a completed repeat and its output stitches as one undoable action. Test with round 28, which has a distinct start and finish.
+* **Medium confidence, opinion.** Keep a short explanation beside shaping abbreviations. If structured pattern entry is added, compare the stitches used and made against the pattern counts and show discrepancies for review.
+
+All 14 tests passed. TypeScript checking and the production build passed. Actual context growth was unavailable. The next scheduled session remains 1b. Before expanding 1c, use one plain round and one shaping round by hand to see which progress controls feel useful.
