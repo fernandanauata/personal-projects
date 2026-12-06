@@ -13,7 +13,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>1a · Counting</td><td>Complete</td><td>12,000 context tokens</td><td>Pending user measurement</td></tr>
 <tr><td>Persistence fix</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>Pages and wake lock</td><td>Deployed</td><td>Unbudgeted</td><td>Unavailable</td></tr>
-<tr><td>1b · Offline install</td><td>Planned</td><td>11,000 context tokens</td><td>Pending</td></tr>
+<tr><td>1b · Offline install</td><td>Implemented locally. Pages and iPhone checks pending.</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1c · MVP screens</td><td>Planned</td><td>18,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1d · Usability iteration</td><td>Planned</td><td>12,000 context tokens</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
@@ -122,4 +122,21 @@ All 14 tests passed. TypeScript checking and the production build passed. Actual
 3. **1d. Try the controls while crocheting.** Use a plain round and a shaping round. Try checking off shaping repeats by hand and record when the stitch count, repeat count, or abbreviation help is needed. Test the round 28 opening, five repeats, and closing steps.
 4. **Later session, subject to approval.** If the trial favors repeat tracking, build an ordered set of steps for a shaping round and a control that completes the current step. Derive the active step from stitches made. Support both single stitch taps and completing the remainder of the current step, with one Undo per action. Verify the round 28 boundaries at 8, 53, and 60 stitches, including reload and Undo. Add one short explanation for `dec` where it appears. Revisit pattern import after testing manual entry.
 
-Planning review only. All 14 tests, TypeScript checking, and the production build passed. Actual context growth was unavailable. Proceed with 1b when requested.
+Planning review only. All 14 tests, TypeScript checking, and the production build passed. Actual context growth was unavailable.
+
+### Session 1b transition review
+
+* **High confidence, fact.** Reset at zero leaves history intact, and the button is disabled at zero. Keep Undo pointed at the last counting change.
+* **High confidence, fact.** Only Add stitch reaching the target emits completion. Undo restores position, Next round moves forward, and target edits preserve position. Keep the cue tied to completing a round by counting.
+* **Medium confidence, opinion.** Rapid counting may make the cue too brief. In 1d, observe whether it is visible for long enough and whether a settings change should dismiss it.
+* **High confidence, fact.** Enabling auto advance at or above target preserves position. Next round is the way forward from that position because a further Add stitch takes the count farther past the target.
+
+### Session 1b result
+
+The production build emits a service worker beside the manifest under the existing Pages path. It caches the built HTML, bundle, manifest, and icons as one version. Updates wait for the previous worker's clients to close. Cache cleanup applies to this app's shell caches. The worker leaves IndexedDB and the Keep screen awake preference under their existing keys.
+
+All 14 tests, TypeScript checking, and the production build passed. Chromium reported no installability errors on a local production build served at the Pages path. A counter saved with the previous build reopened at round 2 with 2 stitches after updating. After closing Chromium, stopping the server, and reopening with the same profile, the exact position and the off preference returned. Undo restored round 2 with 1 stitch. A new offline tap persisted after reload. The worker scope and cache URLs stayed under the Pages path, and another cache on the same origin remained present. Actual context growth was unavailable.
+
+Next, publish through the existing Pages workflow when the commit reaches main on GitHub. On the iPhone 13 Pro, install from Safari and first open the Home Screen app while online to let it cache the build. In that app, record a round and count with Undo available. Turn on airplane mode, fully close and reopen the app, confirm the exact round and count, then tap Undo and confirm the previous position. Check the wake preference across relaunch and complete the pending Safari lock and wake checks above. These checks are faster by hand on the iPhone. WebKit gives the Home Screen app separate storage, so the Safari counter stays in Safari and the Home Screen app starts with its own data. [WebKit storage behavior](https://webkit.org/blog/14787/webkit%2Dfeatures%2Din%2Dsafari%2D17%2D2/)
+
+After device acceptance, proceed to the planned 1c screens. The pattern guidance work remains in the later sessions described above.

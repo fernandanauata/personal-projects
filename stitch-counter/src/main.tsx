@@ -104,3 +104,9 @@ async function start() {
 void start().catch(() => {
   render(<p role="alert">Could not load the saved counter. Reload the page to try again.</p>, app);
 });
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((error) => {
+    console.error('Could not enable offline use', error);
+  });
+}
