@@ -114,3 +114,12 @@ The [shared conversation](https://chatgpt.com/share/6b15cd1b%2D2190%2D83e8%2D8c8
 * **Medium confidence, opinion.** Keep a short explanation beside shaping abbreviations. If structured pattern entry is added, compare the stitches used and made against the pattern counts and show discrepancies for review.
 
 All 14 tests passed. TypeScript checking and the production build passed. Actual context growth was unavailable. The next scheduled session remains 1b. Before expanding 1c, use one plain round and one shaping round by hand to see which progress controls feel useful.
+
+### Proposed plan for pattern guidance
+
+1. **1b. Verify offline recovery.** Finish the iPhone Safari checks, then install from the existing Pages URL. In airplane mode, close and reopen the app. Verify the current round, count, and Undo before counting again.
+2. **1c. Make room for pattern guidance.** Finish the planned project, setup, counter, and settings flows. If the range editor is approved for 1c, let Setup save a start round, end round, target, and short instruction for each section. Show the current instruction and a preview when the next round changes. Keep the default target and existing individual round targets, with individual targets taking precedence. Verify that the existing saved counter opens with its count and Undo preserved, and that advancing from round 24 to 25 changes the instruction and target together.
+3. **1d. Try the controls while crocheting.** Use a plain round and a shaping round. Try checking off shaping repeats by hand and record when the stitch count, repeat count, or abbreviation help is needed. Test the round 28 opening, five repeats, and closing steps.
+4. **Later session, subject to approval.** If the trial favors repeat tracking, build an ordered set of steps for a shaping round and a control that completes the current step. Derive the active step from stitches made. Support both single stitch taps and completing the remainder of the current step, with one Undo per action. Verify the round 28 boundaries at 8, 53, and 60 stitches, including reload and Undo. Add one short explanation for `dec` where it appears. Revisit pattern import after testing manual entry.
+
+Planning review only. All 14 tests, TypeScript checking, and the production build passed. Actual context growth was unavailable. Proceed with 1b when requested.
