@@ -25,7 +25,7 @@ Copy this template after each crochet session. After the first two or three sess
 * **High confidence, fact.** On the earlier build, Counter stayed awake after the first return from another app, then the screen slept after later switches.
 * On the earlier build, the round and count survived screen lock and unlock. The saved stitch count also survived closing and reopening the app.
 * Stitch sound worked in the earlier installed build.
-* The public Pages bundle differs from the local build at `744265a`, and remote `main` still points to `da18079`. The exact build on the iPhone awaits confirmation.
+* GitHub Pages deployed `be9e199`, which includes the wake fix from `744265a`. All seven public files matched the local production build. The exact build on the iPhone awaits confirmation.
 * On `744265a`, two iPhone checks are pending. First, verify that Keep screen awake retains its setting after fully closing and relaunching the app. Then enable it, switch away and back several times, and leave Counter visible untouched beyond the configured Auto Lock interval.
 
 ### Focused pass and verification
@@ -39,3 +39,10 @@ The Counter retries a released or failed wake lock on visibility changes, focus,
 * **High confidence, fact.** Projects, Counter, and Setup have direct navigation controls when a project is active. Whether those controls or Undo interrupted the shaping round remains pending.
 
 At `744265a`, all 17 tests, TypeScript checking, and the production build passed again. Actual context growth was unavailable. Confirm access to the updated build on iPhone and record the two device checks by hand. Collect the separate shaping round notes before choosing another usability change. Starting from the current round and pasting pattern instructions remain open requests. Pattern range editing, repeat tracking, and reminders also require approval before implementation.
+
+### Plain round workflow
+
+* **High confidence, fact.** The user shared a pattern photo with ChatGPT to get a clearer breakdown. The example covers rounds 14 through 24, with 78 single crochet stitches per round. The screenshot shows a checklist for completed rounds. While crocheting, the user used a stitch counter app to track the 78 stitches because they were worried about losing their place.
+* **Medium confidence, inference.** The current round instruction and live stitch position shown together could make it easier to resume after looking away. This example supports reviewing the open pattern paste request with a ChatGPT breakdown as a possible input.
+
+Separate shaping round observations, including completion, Undo, and navigation, remain pending.
