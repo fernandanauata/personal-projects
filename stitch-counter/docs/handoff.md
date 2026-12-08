@@ -13,7 +13,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>1a · Counting</td><td>Complete</td><td>12,000 context tokens</td><td>Pending user measurement</td></tr>
 <tr><td>Persistence fix</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>Pages and wake lock</td><td>Deployed</td><td>Unbudgeted</td><td>Unavailable</td></tr>
-<tr><td>1b · Offline install</td><td>Implemented locally. Pages and iPhone checks pending.</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>1b · Offline install</td><td>Complete</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1c · MVP screens</td><td>Planned</td><td>18,000 context tokens</td><td>Pending</td></tr>
 <tr><td>1d · Usability iteration</td><td>Planned</td><td>12,000 context tokens</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
@@ -137,6 +137,8 @@ The production build emits a service worker beside the manifest under the existi
 
 All 14 tests, TypeScript checking, and the production build passed. Chromium reported no installability errors on a local production build served at the Pages path. A counter saved with the previous build reopened at round 2 with 2 stitches after updating. After closing Chromium, stopping the server, and reopening with the same profile, the exact position and the off preference returned. Undo restored round 2 with 1 stitch. A new offline tap persisted after reload. The worker scope and cache URLs stayed under the Pages path, and another cache on the same origin remained present. Actual context growth was unavailable.
 
-Next, publish through the existing Pages workflow when the commit reaches main on GitHub. On the iPhone 13 Pro, install from Safari and first open the Home Screen app while online to let it cache the build. In that app, record a round and count with Undo available. Turn on airplane mode, fully close and reopen the app, confirm the exact round and count, then tap Undo and confirm the previous position. Check the wake preference across relaunch and complete the pending Safari lock and wake checks above. These checks are faster by hand on the iPhone. WebKit gives the Home Screen app separate storage, so the Safari counter stays in Safari and the Home Screen app starts with its own data. [WebKit storage behavior](https://webkit.org/blog/14787/webkit%2Dfeatures%2Din%2Dsafari%2D17%2D2/)
+GitHub Pages deployed commit `da18079`. All seven live files matched the verified production build. [Deployment run](https://github.com/fernandanauata/personal-projects/actions/runs/47708533736)
 
-After device acceptance, proceed to the planned 1c screens. The pattern guidance work remains in the later sessions described above.
+On December 8, 2026, the user confirmed that the installed iPhone app restored the exact round and stitch count after fully closing and reopening in airplane mode. Undo restored the previous count while still offline. The iPhone wake preference across relaunch and the Safari lock and wake checks above remain pending and are faster by hand. WebKit gives the Home Screen app separate storage. [WebKit storage behavior](https://webkit.org/blog/14787/webkit%2Dfeatures%2Din%2Dsafari%2D17%2D2/)
+
+Next is session 1c for the planned Projects, Counter, Setup, and Settings screens. Pattern guidance remains in the later sessions described above.
