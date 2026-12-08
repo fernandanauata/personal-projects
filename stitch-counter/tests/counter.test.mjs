@@ -102,3 +102,15 @@ test('Round and count stay within the safe integer range', () => {
   assert.deepEqual(completed.state.position, { round: limit, count: limit });
   assert.strictEqual(transition(completed.state, { type: 'add' }).state, completed.state);
 });
+
+test('batch counting stops at the target and each batch can be undone', () => {
+  let state = counter(24);
+  for (const count of [10, 20, 24]) {
+    const result = transition(state, { type: 'addBatch', round: 1 });
+    assert.equal(result.state.position.count, count);
+    assert.equal(result.completedRound, count === 24 ? 1 : null);
+    state = result.state;
+  }
+  assert.equal(transition(state, { type: 'addBatch', round: 1 }).state, state);
+  assert.deepEqual(transition(state, { type: 'undo' }).state.position, { round: 1, count: 20 });
+});

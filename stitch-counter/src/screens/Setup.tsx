@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { Project } from '../backup.ts';
-import { isPositiveInteger } from '../counter.ts';
-import type { CounterSettings } from '../counter.ts';
+import { getProgress, isPositiveInteger } from '../counter.ts';
+import type { CounterSettings, RoundGuide } from '../counter.ts';
 
 interface Props {
   project: Project;
@@ -14,18 +14,25 @@ export function Setup({ project, save }: Props) {
   const [defaultTarget, setDefaultTarget] = useState(String(project.settings.defaultTarget));
   const [autoAdvance, setAutoAdvance] = useState(project.settings.autoAdvance);
   const [overrides, setOverrides] = useState(
-    Object.entries(project.settings.roundTargets).map(([round, target], id) => ({ id, round, target: String(target) })),
+    Object.entries(project.settings.roundTargets).map(([round, target], id) => {
+      const guide = project.settings.roundGuides?.[Number(round)];
+      return {
+        id, round, target: String(target), instruction: guide?.instruction ?? '',
+        repeats: guide?.repeats ? String(guide.repeats) : '',
+      };
+    }),
   );
   const [nextId, setNextId] = useState(overrides.length);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  function update(id: number, field: 'round' | 'target', value: string) {
+  function update(id: number, field: 'round' | 'target' | 'instruction' | 'repeats', value: string) {
     setOverrides((rows) => rows.map((row) => row.id === id ? { ...row, [field]: value } : row));
   }
 
   async function submit() {
     const roundTargets: Record<number, number> = {};
+    const roundGuides: Record<number, RoundGuide> = {};
     if (!name.trim() || !isPositiveInteger(Number(defaultTarget))) {
       setError('Enter a project name and a positive whole number for the default target.');
       return;
@@ -37,12 +44,19 @@ export function Setup({ project, save }: Props) {
         setError('Use positive whole numbers and enter each round only once.');
         return;
       }
+      const instruction = row.instruction.trim();
+      const repeats = Number(row.repeats);
+      if (row.repeats && (!isPositiveInteger(repeats) || target % repeats !== 0 || !instruction)) {
+        setError('For repeat tracking, enter instructions and a repeat count that divides evenly into the stitch target.');
+        return;
+      }
       roundTargets[round] = target;
+      if (instruction) roundGuides[round] = { instruction, repeats };
     }
     setError('');
     setSaving(true);
     try {
-      await save(name, notes, { defaultTarget: Number(defaultTarget), roundTargets, autoAdvance });
+      await save(name, notes, { defaultTarget: Number(defaultTarget), roundTargets, roundGuides, autoAdvance });
     } finally {
       setSaving(false);
     }
@@ -56,15 +70,33 @@ export function Setup({ project, save }: Props) {
         onInput={(event) => setDefaultTarget(event.currentTarget.value)} /></label>
       <fieldset class="stack">
         <legend>Round overrides</legend>
-        {overrides.map((row) => <div class="override" key={row.id}>
-          <label>Round<input type="number" min="1" required value={row.round}
-            onInput={(event) => update(row.id, 'round', event.currentTarget.value)} /></label>
-          <label>Stitch target<input type="number" min="1" required value={row.target}
-            onInput={(event) => update(row.id, 'target', event.currentTarget.value)} /></label>
-          <button type="button" onClick={() => setOverrides((rows) => rows.filter(({ id }) => id !== row.id))}>Remove</button>
+        {overrides.map((row) => <div class="stack" key={row.id}>
+          <div class="override">
+            <label>Round<input type="number" min="1" required value={row.round}
+              onInput={(event) => update(row.id, 'round', event.currentTarget.value)} /></label>
+            <label>Stitch target<input type="number" min="1" required value={row.target}
+              onInput={(event) => update(row.id, 'target', event.currentTarget.value)} /></label>
+            <button type="button" onClick={() => setOverrides((rows) => rows.filter(({ id }) => id !== row.id))}>Remove</button>
+          </div>
+          <label>Round instructions <span class="muted">(optional)</span>
+            <textarea rows={3} value={row.instruction} placeholder="Paste a breakdown for this round"
+              onInput={(event) => update(row.id, 'instruction', event.currentTarget.value)} />
+          </label>
+          <label>Equal repeats <span class="muted">(optional)</span>
+            <input type="number" min="1" step="1" value={row.repeats}
+              onInput={(event) => update(row.id, 'repeats', event.currentTarget.value)} />
+          </label>
         </div>)}
+        {!overrides.some((row) => Number(row.round) === project.position.round) &&
+          <button type="button" onClick={() => {
+            setOverrides((rows) => [...rows, {
+              id: nextId, round: String(project.position.round), target: String(getProgress(project).target),
+              instruction: '', repeats: '',
+            }]);
+            setNextId(nextId + 1);
+          }}>Add instructions for round {project.position.round}</button>}
         <button type="button" onClick={() => {
-          setOverrides((rows) => [...rows, { id: nextId, round: '', target: '' }]);
+          setOverrides((rows) => [...rows, { id: nextId, round: '', target: '', instruction: '', repeats: '' }]);
           setNextId(nextId + 1);
         }}>Add override</button>
       </fieldset>

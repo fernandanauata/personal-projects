@@ -41,10 +41,19 @@ export function validProject(value: unknown): value is Project {
     || value.history.length > 50 || !value.history.every(position)) return false;
 
   const settings = value.settings;
-  return record(settings) && positive(settings.defaultTarget)
+  if (!(record(settings) && positive(settings.defaultTarget)
     && typeof settings.autoAdvance === 'boolean' && record(settings.roundTargets)
     && Object.entries(settings.roundTargets).every(([round, target]) =>
-      positive(Number(round)) && String(Number(round)) === round && positive(target));
+      positive(Number(round)) && String(Number(round)) === round && positive(target)))) return false;
+  const guides = settings.roundGuides;
+  if (guides === undefined) return true;
+  const targets = settings.roundTargets;
+  return record(guides) && Object.entries(guides).every(([round, guide]) => {
+    const target = targets[round];
+    return positive(target) && record(guide) && typeof guide.instruction === 'string'
+      && Boolean(guide.instruction.trim())
+      && (guide.repeats === 0 || (positive(guide.repeats) && target % guide.repeats === 0));
+  });
 }
 
 export function validateBackup(value: unknown): Backup {

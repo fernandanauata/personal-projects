@@ -22,7 +22,12 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
   const { round, count } = project.position;
   const { target, remaining, overage } = getProgress(project);
 
-  async function add() {
+  const guide = project.settings.roundGuides?.[round];
+  const repeats = guide?.repeats ?? 0;
+  const completedRepeats = repeats ? Math.min(repeats, Math.floor(count / (target / repeats))) : 0;
+  const countingDone = remaining === 0;
+
+  async function add(action: CounterAction) {
     let context: AudioContext | undefined;
     if (sound) {
       try {
@@ -32,7 +37,7 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
         // Audio is optional on browsers that restrict playback.
       }
     }
-    if (!await save({ type: 'add' }) || context?.state !== 'running') return;
+    if (!await save(action) || context?.state !== 'running') return;
     const tone = context.createOscillator();
     const volume = context.createGain();
     tone.frequency.value = 660;
@@ -48,11 +53,18 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
     <p>Round {round}</p>
     <output>{count} of {target} stitches</output>
     <p>{remaining} remaining{overage > 0 && `, ${overage} over target`}</p>
+    {guide && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{guide.instruction}</p>}
+    {repeats > 0 && <p>{completedRepeats} of {repeats} repeats complete</p>}
     <p class="cue" role="status">{completedRound !== null && `Round ${completedRound} complete`}</p>
-    <button class="add" disabled={count === Number.MAX_SAFE_INTEGER} onClick={() => void add()}>
+    <button class="add" disabled={count === Number.MAX_SAFE_INTEGER} onClick={() => void add({ type: 'add' })}>
       <span key={tick} class={tick ? 'tap' : ''}>Add stitch</span>
     </button>
     <div class="actions">
+      {repeats > 0
+        ? <button disabled={countingDone} onClick={() => void add({ type: 'completeRepeat', round })}>Complete repeat</button>
+        : <button disabled={countingDone} onClick={() => void add({ type: 'addBatch', round })}>
+          {remaining > 0 && remaining < 10 ? `Add remaining ${remaining}` : '+10 stitches'}
+        </button>}
       <button disabled={!project.history.length} onClick={() => void save({ type: 'undo' })}>Undo</button>
       <button disabled={round === Number.MAX_SAFE_INTEGER} onClick={() => void save({ type: 'nextRound' })}>Next round</button>
       <button disabled={!count} onClick={() => {

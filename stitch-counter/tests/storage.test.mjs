@@ -178,3 +178,40 @@ test('round trips all data and rejects invalid backups without changing it', asy
   assert.deepEqual(await loadBackup(db), backup);
   db.close();
 });
+
+test('starts at a chosen round and persists instructions and repeat Undo', async () => {
+  const factory = new IDBFactory();
+  let db = await openCounterStorage(factory);
+  const project = await createProject(db, 'Shaping', 25);
+  const { counterId } = project;
+  const instruction = 'Work 11 single crochets, then decrease.';
+  const settings = {
+    ...project.settings,
+    roundTargets: { 25: 72 },
+    roundGuides: { 25: { instruction, repeats: 6 } },
+    autoAdvance: true,
+  };
+  await saveProjectAction(db, counterId, { type: 'setup', name: project.name, notes: '', settings });
+  await saveProjectAction(db, counterId, { type: 'add' });
+  for (let repeat = 1; repeat <= 6; repeat++) {
+    const result = await saveProjectAction(db, counterId, { type: 'completeRepeat', round: 25 });
+    assert.equal(result.completedRound, repeat === 6 ? 25 : null);
+    assert.deepEqual(result.project.position, repeat === 6
+      ? { round: 26, count: 0 }
+      : { round: 25, count: repeat * 12 });
+  }
+  await saveProjectAction(db, counterId, { type: 'completeRepeat', round: 25 });
+  db.close();
+
+  db = await openCounterStorage(factory);
+  const saved = await loadCounter(db);
+  assert.deepEqual(saved.position, { round: 26, count: 0 });
+  assert.deepEqual(saved.settings.roundGuides, settings.roundGuides);
+  const backup = JSON.parse(JSON.stringify(await loadBackup(db)));
+  await replaceBackup(db, backup);
+  backup.projects[0].settings.roundGuides[25].repeats = 5;
+  await assert.rejects(replaceBackup(db, backup), /Invalid/);
+  const undone = await saveProjectAction(db, counterId, { type: 'undo' });
+  assert.deepEqual(undone.project.position, { round: 25, count: 60 });
+  db.close();
+});

@@ -99,10 +99,10 @@ export function savePreference<K extends keyof Preferences>(db: IDBDatabase, key
   });
 }
 
-export function createProject(db: IDBDatabase, name: string) {
+export function createProject(db: IDBDatabase, name: string, startingRound = 1) {
   return transact<Project>(db, [storeName], 'readwrite', (transaction, result) => {
     const project = {
-      ...createCounter(crypto.randomUUID(), crypto.randomUUID(), 24), name: name.trim(), notes: '', archived: false,
+      ...createCounter(crypto.randomUUID(), crypto.randomUUID(), 24, startingRound), name: name.trim(), notes: '', archived: false,
     };
     if (!validProject(project)) return transaction.abort();
     transaction.objectStore(storeName).add(project);

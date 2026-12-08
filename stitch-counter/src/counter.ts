@@ -3,9 +3,15 @@ export interface Position {
   readonly count: number;
 }
 
+export interface RoundGuide {
+  readonly instruction: string;
+  readonly repeats: number;
+}
+
 export interface CounterSettings {
   readonly defaultTarget: number;
   readonly roundTargets: Readonly<Partial<Record<number, number>>>;
+  readonly roundGuides?: Readonly<Partial<Record<number, RoundGuide>>>;
   readonly autoAdvance: boolean;
 }
 
@@ -20,6 +26,7 @@ export interface CounterState {
 
 export type CounterAction =
   | { type: 'add' }
+  | { type: 'addBatch' | 'completeRepeat'; round: number }
   | { type: 'nextRound' }
   | { type: 'resetRound' }
   | { type: 'undo' }
@@ -38,15 +45,16 @@ export function isPositiveInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
-export function createCounter(projectId: string, counterId: string, defaultTarget: number): CounterState {
+export function createCounter(projectId: string, counterId: string, defaultTarget: number, startingRound = 1): CounterState {
   if (!isPositiveInteger(defaultTarget)) {
     throw new RangeError('Target must be a positive whole number');
   }
+  if (!isPositiveInteger(startingRound)) throw new RangeError('Starting round must be a positive whole number');
   return {
     version: 1,
     projectId,
     counterId,
-    position: { round: 1, count: 0 },
+    position: { round: startingRound, count: 0 },
     history: [],
     settings: { defaultTarget, roundTargets: {}, autoAdvance: false },
   };
@@ -78,11 +86,25 @@ export function transition(state: CounterState, action: CounterAction): Transiti
   const unchanged = { state, completedRound: null };
 
   switch (action.type) {
-    case 'add': {
+    case 'add':
+    case 'addBatch':
+    case 'completeRepeat': {
       if (count === Number.MAX_SAFE_INTEGER) return unchanged;
-
-      const nextCount = count + 1;
-      const completedRound = nextCount === getProgress(state).target ? round : null;
+      const { target, remaining } = getProgress(state);
+      const repeats = settings.roundGuides?.[round]?.repeats ?? 0;
+      let nextCount = count + 1;
+      if (action.type !== 'add') {
+        if (action.round !== round || remaining === 0) return unchanged;
+        if (action.type === 'completeRepeat') {
+          if (!isPositiveInteger(repeats) || target % repeats !== 0) return unchanged;
+          const size = target / repeats;
+          nextCount += size - 1 - count % size;
+        } else {
+          if (repeats > 0) return unchanged;
+          nextCount = count + Math.min(10, remaining);
+        }
+      }
+      const completedRound = nextCount === target ? round : null;
       const nextPosition = completedRound !== null && settings.autoAdvance && round < Number.MAX_SAFE_INTEGER
         ? { round: round + 1, count: 0 }
         : { round, count: nextCount };
@@ -110,8 +132,19 @@ export function transition(state: CounterState, action: CounterAction): Transiti
       if ((settings.roundTargets[round] ?? null) === target) return unchanged;
 
       const roundTargets = { ...settings.roundTargets };
-      if (target === null) delete roundTargets[round];
-      else roundTargets[round] = target;
+      if (target === null) {
+        delete roundTargets[round];
+        if (settings.roundGuides?.[round]) {
+          const roundGuides = { ...settings.roundGuides };
+          delete roundGuides[round];
+          return { state: { ...state, settings: { ...settings, roundTargets, roundGuides } }, completedRound: null };
+        }
+      }
+      else {
+        const repeats = settings.roundGuides?.[round]?.repeats ?? 0;
+        if (repeats > 0 && target % repeats !== 0) return unchanged;
+        roundTargets[round] = target;
+      }
 
       return {
         state: { ...state, settings: { ...settings, roundTargets } },

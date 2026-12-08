@@ -54,10 +54,10 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     navigate('Counter');
   }
 
-  async function create(name: string) {
+  async function create(name: string, startingRound: number) {
     setError('');
     try {
-      const newProject = await createProject(db, name);
+      const newProject = await createProject(db, name, startingRound);
       apply(newProject);
       open(newProject.counterId);
     } catch {
@@ -129,7 +129,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     </nav>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {page === 'Projects' && <Projects projects={projects} open={open} create={(name) => void create(name)}
+    {page === 'Projects' && <Projects projects={projects} open={open} create={(name, startingRound) => void create(name, startingRound)}
       rename={(id, name) => void save(id, { type: 'rename', name })}
       duplicate={(id) => void save(id, { type: 'duplicate' })}
       archive={(id, archived) => void save(id, { type: 'archive', archived })}
@@ -140,7 +140,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
         const result = await save(project.counterId, action);
         if (!result) return false;
         setCue({ id: project.counterId, round: result.completedRound });
-        if (action.type === 'add') setTick((value) => value + 1);
+        if (action.type === 'add' || action.type === 'addBatch' || action.type === 'completeRepeat') setTick((value) => value + 1);
         return true;
       }} />}
     {page === 'Setup' && project && <Setup key={project.counterId} project={project} save={async (name, notes, settings) => {
