@@ -25,8 +25,8 @@ Copy this template after each crochet session. After the first two or three sess
 * **High confidence, fact.** On the earlier build, Counter stayed awake after the first return from another app, then the screen slept after later switches.
 * On the earlier build, the round and count survived screen lock and unlock. The saved stitch count also survived closing and reopening the app.
 * Stitch sound worked in the earlier installed build.
-* GitHub Pages deployed `be9e199`, which includes the wake fix from `744265a`. All seven public files matched the local production build. The exact build on the iPhone awaits confirmation.
-* On `744265a`, two iPhone checks are pending. First, verify that Keep screen awake retains its setting after fully closing and relaunching the app. Then enable it, switch away and back several times, and leave Counter visible untouched beyond the configured Auto Lock interval.
+* GitHub Pages deployed `be9e199`, which includes the wake fix from `744265a`. All seven public files matched the local production build.
+* The user reported both checks passed after the Pages update. Keep screen awake retained its setting after fully closing and relaunching, and Counter stayed awake beyond Auto Lock after several app switches. The exact Auto Lock interval was unspecified.
 
 ### Focused pass and verification
 
@@ -38,7 +38,7 @@ The Counter retries a released or failed wake lock on visibility changes, focus,
 * **Medium confidence, inference.** A crocheter could miss the completion cue while looking at the work. A subsequent stitch or navigation can clear it. Whether this interrupted the shaping round remains pending.
 * **High confidence, fact.** Projects, Counter, and Setup have direct navigation controls when a project is active. Whether those controls or Undo interrupted the shaping round remains pending.
 
-At `744265a`, all 17 tests, TypeScript checking, and the production build passed again. Actual context growth was unavailable. Confirm access to the updated build on iPhone and record the two device checks by hand. Collect the separate shaping round notes before choosing another usability change. Starting from the current round and pasting pattern instructions remain open requests. Pattern range editing, repeat tracking, and reminders also require approval before implementation.
+At `744265a`, all 17 tests, TypeScript checking, and the production build passed again. Actual context growth was unavailable. The user subsequently confirmed both wake checks. See the shaping and batch counting observations below. Starting from the current round and pasting pattern instructions remain open requests. Pattern range editing, repeat tracking, and reminders also require approval before implementation.
 
 ### Plain round workflow
 
