@@ -21,10 +21,11 @@ export function useScreenWakeLock(enabled: boolean) {
       const release = () => {
         if (lock && !lock.released) void lock.release().catch(() => {});
       };
-      cancelRequest = () => {
+      const cancel = () => {
         cancelled = true;
         release();
       };
+      cancelRequest = cancel;
 
       async function acquire() {
         try {
@@ -34,11 +35,16 @@ export function useScreenWakeLock(enabled: boolean) {
             return;
           }
           lock.addEventListener('release', () => {
-            if (!cancelled && document.visibilityState === 'visible') setUnavailable(true);
+            if (cancelled || cancelRequest !== cancel) return;
+            cancelRequest = undefined;
+            if (document.visibilityState === 'visible') setUnavailable(true);
           }, { once: true });
+          if (lock.released) cancelRequest = undefined;
           setUnavailable(lock.released);
         } catch {
-          if (!cancelled) setUnavailable(true);
+          if (cancelled) return;
+          cancelRequest = undefined;
+          setUnavailable(true);
         }
       }
 
@@ -46,9 +52,13 @@ export function useScreenWakeLock(enabled: boolean) {
     }
 
     document.addEventListener('visibilitychange', updateLock);
+    window.addEventListener('focus', updateLock);
+    window.addEventListener('pageshow', updateLock);
     updateLock();
     return () => {
       document.removeEventListener('visibilitychange', updateLock);
+      window.removeEventListener('focus', updateLock);
+      window.removeEventListener('pageshow', updateLock);
       cancelRequest?.();
     };
   }, [enabled]);

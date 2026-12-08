@@ -15,7 +15,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>Pages and wake lock</td><td>Deployed</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>1b · Offline install</td><td>Complete</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1c · MVP screens</td><td>Complete</td><td>18,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>1d · Usability iteration</td><td>Planned</td><td>12,000 context tokens</td><td>Pending</td></tr>
+<tr><td>1d · Usability iteration</td><td>Pass complete, device retest pending</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -150,3 +150,11 @@ IndexedDB schema version 2 keeps the original IDs, exact position, settings, and
 All 17 tests, TypeScript checking, and the production build passed. Tests covered migration, serialized writes, project actions, backup round trip, invalid import, and rollback on an aborted write. At the Pages path, Chromium verified the upgrade from the previous counter, Settings sound playback, the Counter wake lock lifecycle with a simulated lock, Setup, project actions, rapid taps through automatic advance, backup download, confirmation and cancellation, and invalid import. Chromium reported no installability errors. With the server stopped after a full browser close, the app reopened with the exact saved position and Undo history. An offline Undo persisted after reloading. Actual context growth was unavailable.
 
 The iPhone offline result above applies to session 1b. For 1c, verify the Settings wake preference across iPhone relaunch, the Safari foreground and screen lock checks, and sound on the installed app. Those device checks are faster by hand. Next is the session 1d usability review during real crochet sessions.
+
+### Session 1d result
+
+The [usability log](usability%2Dlog.md) records the crochet and iPhone findings. Starting a project partway through and finding where to decrease both interrupted the reported round. Pattern paste and starting from the current round remain open. Separate shaping observations, completion feedback, Undo, and navigation still need review.
+
+The focused pass updates the wake lock lifecycle so Counter can retry on foreground events after a release or failed request. All 17 tests, TypeScript checking, and the production build passed. Simulated events verified reacquisition and cleanup. Actual context growth was unavailable.
+
+On iPhone, the user confirmed count recovery after screen lock and sound in the installed app. The next step is to verify wake preference persistence and retest multiple app switches with the updated build on the phone. These checks are faster by hand. Collect the remaining crochet observations before choosing another usability change.
