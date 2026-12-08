@@ -45,4 +45,10 @@ At `744265a`, all 17 tests, TypeScript checking, and the production build passed
 * **High confidence, fact.** The user shared a pattern photo with ChatGPT to get a clearer breakdown. The example covers rounds 14 through 24, with 78 single crochet stitches per round. The screenshot shows a checklist for completed rounds. While crocheting, the user used a stitch counter app to track the 78 stitches because they were worried about losing their place.
 * **Medium confidence, inference.** The current round instruction and live stitch position shown together could make it easier to resume after looking away. This example supports reviewing the open pattern paste request with a ChatGPT breakdown as a possible input.
 
-Separate shaping round observations, including completion, Undo, and navigation, remain pending.
+### Shaping and batch counting
+
+* **High confidence, fact.** In rounds 25 and 26, the user mostly checked off a repeat after each decrease. There were 11 single crochets before each decrease in round 25 and 10 in round 26.
+* **High confidence, fact.** In a reported 50 stitch round, the user tapped the counter once for every 10 stitches worked.
+* **Medium confidence, inference.** A repeat checkoff marks a pattern step, while a batch tap marks a fixed number of stitches. Both can reduce taps, and the shaping example shows why the decrease is a natural checkpoint.
+
+Observations about losing place, noticing completion, using Undo, and navigating between screens remain pending.
