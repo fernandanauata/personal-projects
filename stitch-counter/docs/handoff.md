@@ -158,3 +158,9 @@ The [usability log](usability%2Dlog.md) records the crochet and iPhone findings.
 The focused pass updates the wake lock lifecycle so Counter can retry on foreground events after a release or failed request. All 17 tests, TypeScript checking, and the production build passed. Simulated events verified reacquisition and cleanup. Actual context growth was unavailable.
 
 On iPhone, the user confirmed count recovery after screen lock and sound in the installed app. The next step is to verify wake preference persistence and retest multiple app switches with the updated build on the phone. These checks are faster by hand. Collect the remaining crochet observations before choosing another usability change.
+
+### Session 1d continuation
+
+The screen lock recovery and installed sound results apply to the earlier build. Remote `main` points to `da18079` and public Pages serves an earlier bundle than `744265a`. The exact iPhone build is unconfirmed. On `744265a`, Keep screen awake persistence across full relaunch and staying awake past Auto Lock after several app switches remain pending. Investigate within the existing wake lock behavior if the issue reproduces on that build.
+
+All 17 tests, TypeScript checking, and the production build passed at `744265a`. Actual context growth was unavailable. Next, confirm the updated build on iPhone, record both device results, and gather separate shaping observations on counting, the completion cue, Undo, and navigation. Starting from the current round and pasting pattern instructions remain open for a scope decision. Pattern range editing, repeat tracking, and reminders require approval before implementation.
