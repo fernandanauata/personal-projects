@@ -1,15 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 
-const preferenceKey = 'fernandanauata.stitchcounter.keepScreenAwake';
-
-export function useScreenWakeLock() {
-  const [enabled, setEnabled] = useState(() => {
-    try {
-      return localStorage.getItem(preferenceKey) !== 'off';
-    } catch {
-      return true;
-    }
-  });
+export function useScreenWakeLock(enabled: boolean) {
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
@@ -62,15 +53,5 @@ export function useScreenWakeLock() {
     };
   }, [enabled]);
 
-  function setPreference(next: boolean) {
-    setUnavailable(false);
-    setEnabled(next);
-    try {
-      localStorage.setItem(preferenceKey, next ? 'on' : 'off');
-    } catch {
-      // The toggle still works for this visit if browser storage is blocked.
-    }
-  }
-
-  return { enabled, unavailable, setPreference };
+  return unavailable;
 }

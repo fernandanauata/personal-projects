@@ -14,7 +14,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>Persistence fix</td><td>Complete</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>Pages and wake lock</td><td>Deployed</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>1b · Offline install</td><td>Complete</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>1c · MVP screens</td><td>Planned</td><td>18,000 context tokens</td><td>Pending</td></tr>
+<tr><td>1c · MVP screens</td><td>Complete</td><td>18,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1d · Usability iteration</td><td>Planned</td><td>12,000 context tokens</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
@@ -141,4 +141,12 @@ GitHub Pages deployed commit `da18079`. All seven live files matched the verifie
 
 On December 8, 2026, the user confirmed that the installed iPhone app restored the exact round and stitch count after fully closing and reopening in airplane mode. Undo restored the previous count while still offline. The iPhone wake preference across relaunch and the Safari lock and wake checks above remain pending and are faster by hand. WebKit gives the Home Screen app separate storage. [WebKit storage behavior](https://webkit.org/blog/14787/webkit%2Dfeatures%2Din%2Dsafari%2D17%2D2/)
 
-Next is session 1c for the planned Projects, Counter, Setup, and Settings screens. Pattern guidance remains in the later sessions described above.
+### Session 1c result
+
+Projects shows round and stitch progress, with create, rename, duplicate, archive, restore, and confirmed delete. A duplicate copies the saved position, Undo history, and setup into a separate active project. Counter retains its counting and completion behavior. Setup saves the name, default target, individual round overrides, auto advance, and notes together. Settings controls stitch sound and Keep screen awake. Counter requests the wake lock only while visible. Version 1 JSON backups include active and archived projects, their Undo histories, and both preferences. Import validates all records before offering replacement and saves projects and preferences in one transaction.
+
+IndexedDB schema version 2 keeps the original IDs, exact position, settings, and Undo history under the same database name. The migrated project is named My project and the original wake preference is copied into IndexedDB. On launch, the app opens the first active project, or Projects if none exists.
+
+All 17 tests, TypeScript checking, and the production build passed. Tests covered migration, serialized writes, project actions, backup round trip, invalid import, and rollback on an aborted write. At the Pages path, Chromium verified the upgrade from the previous counter, Settings sound playback, the Counter wake lock lifecycle with a simulated lock, Setup, project actions, rapid taps through automatic advance, backup download, confirmation and cancellation, and invalid import. Chromium reported no installability errors. With the server stopped after a full browser close, the app reopened with the exact saved position and Undo history. An offline Undo persisted after reloading. Actual context growth was unavailable.
+
+The iPhone offline result above applies to session 1b. For 1c, verify the Settings wake preference across iPhone relaunch, the Safari foreground and screen lock checks, and sound on the installed app. Those device checks are faster by hand. Next is the session 1d usability review during real crochet sessions.

@@ -1,22 +1,45 @@
 import { createCounter, transition } from './counter.ts';
-import type { CounterAction, CounterState, Transition } from './counter.ts';
+import type { CounterAction, CounterSettings } from './counter.ts';
+import { validateBackup, validProject } from './backup.ts';
+import type { Backup, Preferences, Project } from './backup.ts';
 
 export const databaseName = 'fernandanauata.stitchcounter';
-const databaseVersion = 1;
+const databaseVersion = 2;
 const storeName = 'counters';
-const counterId = 'local-counter';
+const preferencesStore = 'preferences';
+const preferencesId = 'app';
+const legacyCounterId = 'local-counter';
+const wakePreferenceKey = 'fernandanauata.stitchcounter.keepScreenAwake';
 
-function readState(saved: CounterState | undefined): CounterState {
-  if (saved === undefined) return createCounter('local-project', counterId, 24);
-  if (saved.version !== 1) throw new Error('Unsupported counter version');
-  return saved;
+function legacyWakePreference() {
+  try {
+    return globalThis.localStorage?.getItem(wakePreferenceKey) !== 'off';
+  } catch {
+    return true;
+  }
 }
 
 export function openCounterStorage(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = factory.open(databaseName, databaseVersion);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore(storeName, { keyPath: 'counterId' });
+    request.onupgradeneeded = ({ oldVersion }) => {
+      const db = request.result;
+      const counters = oldVersion === 0
+        ? db.createObjectStore(storeName, { keyPath: 'counterId' })
+        : request.transaction!.objectStore(storeName);
+      if (oldVersion === 1) {
+        const legacy = counters.get(legacyCounterId);
+        legacy.onsuccess = () => {
+          if (legacy.result === undefined) return;
+          const project = { ...legacy.result, name: 'My project', notes: '', archived: false };
+          if (validProject(project)) counters.put(project);
+          else request.transaction!.abort();
+        };
+      }
+      db.createObjectStore(preferencesStore).put({
+        sound: false,
+        keepScreenAwake: legacyWakePreference(),
+      }, preferencesId);
     };
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
@@ -27,41 +50,120 @@ export function openCounterStorage(factory: IDBFactory = indexedDB): Promise<IDB
   });
 }
 
-export function loadCounter(db: IDBDatabase): Promise<CounterState> {
+function transact<T>(
+  db: IDBDatabase, stores: string[], mode: IDBTransactionMode,
+  work: (transaction: IDBTransaction, result: (value: T) => void) => void,
+): Promise<T> {
   return new Promise((resolve, reject) => {
-    const request = db.transaction(storeName).objectStore(storeName).get(counterId);
-    request.onerror = () => reject(request.error);
+    const transaction = db.transaction(stores, mode);
+    let result: T;
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () => reject(transaction.error ?? new Error('Database transaction aborted'));
+    try {
+      work(transaction, (value) => { result = value; });
+    } catch (error) {
+      transaction.abort();
+      reject(error);
+    }
+  });
+}
+
+export function loadBackup(db: IDBDatabase): Promise<Backup> {
+  return transact(db, [storeName, preferencesStore], 'readonly', (transaction, result) => {
+    const projects = transaction.objectStore(storeName).getAll();
+    const preferences = transaction.objectStore(preferencesStore).get(preferencesId);
+    preferences.onsuccess = () => result({ version: 1, projects: projects.result, preferences: preferences.result });
+  });
+}
+
+export async function replaceBackup(db: IDBDatabase, input: unknown): Promise<Backup> {
+  const backup = validateBackup(input);
+  return transact(db, [storeName, preferencesStore], 'readwrite', (transaction, result) => {
+    const store = transaction.objectStore(storeName);
+    store.clear();
+    for (const project of backup.projects) store.put(project);
+    transaction.objectStore(preferencesStore).put(backup.preferences, preferencesId);
+    result(backup);
+  });
+}
+
+export function savePreference<K extends keyof Preferences>(db: IDBDatabase, key: K, value: Preferences[K]) {
+  return transact<Preferences>(db, [preferencesStore], 'readwrite', (transaction, result) => {
+    const store = transaction.objectStore(preferencesStore);
+    const request = store.get(preferencesId);
     request.onsuccess = () => {
-      try {
-        resolve(readState(request.result));
-      } catch (error) {
-        reject(error);
-      }
+      const preferences = { ...request.result, [key]: value };
+      store.put(preferences, preferencesId);
+      result(preferences);
     };
   });
 }
 
-export function saveCounterAction(db: IDBDatabase, action: CounterAction): Promise<Transition | undefined> {
-  return new Promise((resolve, reject) => {
-    // IndexedDB runs overlapping readwrite transactions in creation order.
-    const transaction = db.transaction(storeName, 'readwrite');
+export function createProject(db: IDBDatabase, name: string) {
+  return transact<Project>(db, [storeName], 'readwrite', (transaction, result) => {
+    const project = {
+      ...createCounter(crypto.randomUUID(), crypto.randomUUID(), 24), name: name.trim(), notes: '', archived: false,
+    };
+    if (!validProject(project)) return transaction.abort();
+    transaction.objectStore(storeName).add(project);
+    result(project);
+  });
+}
+
+type ProjectAction =
+  | CounterAction
+  | { type: 'rename'; name: string }
+  | { type: 'duplicate' }
+  | { type: 'archive'; archived: boolean }
+  | { type: 'delete' }
+  | { type: 'setup'; name: string; notes: string; settings: CounterSettings };
+
+interface ProjectResult {
+  project: Project;
+  completedRound: number | null;
+  deleted?: boolean;
+}
+
+export function saveProjectAction(db: IDBDatabase, id: string, action: ProjectAction) {
+  return transact<ProjectResult>(db, [storeName], 'readwrite', (transaction, result) => {
     const store = transaction.objectStore(storeName);
-    const request = store.get(counterId);
-    let result: Transition | undefined;
-    transaction.oncomplete = () => resolve(result);
-    transaction.onabort = () => reject(transaction.error ?? new Error('Counter save aborted'));
+    const request = store.get(id);
     request.onsuccess = () => {
-      try {
-        const previous = readState(request.result);
-        const next = transition(previous, action);
-        if (next.state !== previous) {
-          store.put(next.state);
-          result = next;
+      const previous: Project | undefined = request.result;
+      if (!previous) return transaction.abort();
+      let project = previous;
+      let completedRound: number | null = null;
+      switch (action.type) {
+        case 'delete':
+          store.delete(id);
+          result({ project, completedRound, deleted: true });
+          return;
+        case 'duplicate':
+          project = {
+            ...previous, projectId: crypto.randomUUID(), counterId: crypto.randomUUID(),
+            name: previous.name + ' copy', archived: false,
+          };
+          store.add(project);
+          result({ project, completedRound });
+          return;
+        case 'archive':
+          project = { ...previous, archived: action.archived };
+          break;
+        case 'rename':
+          project = { ...previous, name: action.name.trim() };
+          break;
+        case 'setup':
+          project = { ...previous, name: action.name.trim(), notes: action.notes, settings: action.settings };
+          break;
+        default: {
+          const next = transition(previous, action);
+          project = next.state as Project;
+          completedRound = next.completedRound;
         }
-      } catch (error) {
-        transaction.abort();
-        reject(error);
       }
+      if (!validProject(project)) return transaction.abort();
+      if (project !== previous) store.put(project);
+      result({ project, completedRound });
     };
   });
 }

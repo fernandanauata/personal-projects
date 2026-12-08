@@ -9,17 +9,31 @@
     <title>Crochet Counter</title>
     <style>
       :root { font-family: system-ui, sans-serif; color-scheme: light dark; }
-      main { max-width: 30rem; margin: auto; padding: 1rem; }
-      h1, p { margin-block: 0 0.75rem; }
-      output { display: block; font-size: 2.5rem; font-weight: 700; }
-      button, input { font: inherit; min-height: 2.75rem; box-sizing: border-box; }
-      button { padding-inline: 0.85rem; }
-      .add { width: 100%; min-height: clamp(9rem, 34vh, 22rem); font-size: 1.5rem; touch-action: manipulation; }
-      .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.75rem 1.5rem; }
-      .settings { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-      .settings input[type="number"] { width: 7rem; }
-      .auto { display: flex; gap: 0.5rem; align-items: center; margin-block: 0.5rem; }
+      main { max-width: 33rem; margin: auto; padding: 1rem; }
+      nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; margin-bottom: 1.5rem; }
+      h1, h2, p { margin-block: 0 0.75rem; overflow-wrap: anywhere; }
+      h2 { font-size: 1.2rem; }
+      output { display: block; font-size: clamp(1.8rem, 7vw, 2.5rem); font-weight: 700; }
+      button, input, textarea { font: inherit; min-height: 2.75rem; box-sizing: border-box; }
+      button { padding-inline: 0.65rem; border: 1px solid GrayText; border-radius: 0.5rem; touch-action: manipulation; }
+      button:enabled { cursor: pointer; }
+      .add, .primary, nav [aria-current] { background: #503872; border-color: #503872; color: white; }
+      .add { width: 100%; min-height: clamp(9rem, 34svh, 22rem); font-size: 1.5rem; font-weight: 700; }
+      .add:active { background: #392552; }
+      .tap { display: inline-block; animation: tap 140ms ease-out; }
+      @keyframes tap { from { opacity: 0.65; } }
+      @media (prefers-reduced-motion: reduce) { .tap { animation: none; } }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.75rem 1rem; }
+      article { border: 1px solid GrayText; border-radius: 0.75rem; padding: 1rem 1rem 0; margin-block: 0.75rem; }
+      section { margin-block: 1rem; }
+      .stack { display: grid; gap: 0.75rem; }
+      label:not(.toggle) > input, label > textarea { display: block; width: 100%; margin-block-start: 0.3rem; }
+      .toggle { display: flex; align-items: center; gap: 0.5rem; }
+      fieldset { min-width: 0; border: 1px solid GrayText; border-radius: 0.5rem; }
+      .override { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 0.5rem; }
       .cue { min-height: 1.5em; font-weight: 700; }
+      .empty { margin-top: 1rem; }
+      .muted { font-size: 0.9em; }
     </style>
   </head>
   <body>
