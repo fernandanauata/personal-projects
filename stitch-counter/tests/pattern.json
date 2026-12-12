@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "One round with one repeat gives one checkbox per repeat",
+      "input": "R7: (5 sc, inc) x6 = 42",
+      "rounds": [{ "round": 7, "total": 42, "boxes": [7, 7, 7, 7, 7, 7] }]
+    },
+    {
+      "name": "Stitches before and after a repeat each get a checkbox",
+      "input": "R7: 2 sc, (5 sc, inc) x5, 3 sc, inc = 42",
+      "rounds": [{ "round": 7, "total": 42, "boxes": [2, 7, 7, 7, 7, 7, 3, 2] }]
+    },
+    {
+      "name": "A range makes identical rounds",
+      "input": "R8 to R12: 42 sc = 42",
+      "rounds": [
+        { "round": 8, "total": 42, "boxes": [42] },
+        { "round": 9, "total": 42, "boxes": [42] },
+        { "round": 10, "total": 42, "boxes": [42] },
+        { "round": 11, "total": 42, "boxes": [42] },
+        { "round": 12, "total": 42, "boxes": [42] }
+      ]
+    },
+    {
+      "name": "A hyphen range works",
+      "input": "R3-R4: 6 sc = 6",
+      "rounds": [
+        { "round": 3, "total": 6, "boxes": [6] },
+        { "round": 4, "total": 6, "boxes": [6] }
+      ]
+    },
+    {
+      "name": "inc makes 2 stitches",
+      "input": "R2: 6 inc = 12",
+      "rounds": [{ "round": 2, "total": 12, "boxes": [12] }]
+    },
+    {
+      "name": "dec makes 1 stitch from 2",
+      "input": "R20: (4 sc, dec) x6 = 30",
+      "rounds": [{ "round": 20, "total": 30, "boxes": [5, 5, 5, 5, 5, 5] }]
+    },
+    {
+      "name": "invdec makes 1 stitch from 2",
+      "input": "R21: (3 sc, invdec) x6 = 24",
+      "rounds": [{ "round": 21, "total": 24, "boxes": [4, 4, 4, 4, 4, 4] }]
+    },
+    {
+      "name": "FLO leaves the count unchanged",
+      "input": "R5: 6 sc FLO = 6",
+      "rounds": [{ "round": 5, "total": 6, "boxes": [6] }]
+    },
+    {
+      "name": "BLO leaves the count unchanged",
+      "input": "R5: 6 sc BLO, 6 sc = 12",
+      "rounds": [{ "round": 5, "total": 12, "boxes": [6, 6] }]
+    },
+    {
+      "name": "A color change note is kept and adds no stitches",
+      "input": "R9: 6 sc, [change to pink], 6 sc = 12",
+      "rounds": [{ "round": 9, "total": 12, "boxes": [6, 6], "notes": ["change to pink"] }]
+    },
+    {
+      "name": "A note with commas and an equals sign is inert",
+      "input": "R9: 6 sc [pink, then white = 2 colors], 6 sc = 12",
+      "rounds": [{ "round": 9, "total": 12, "boxes": [6, 6], "notes": ["pink, then white = 2 colors"] }]
+    },
+    {
+      "name": "A note inside a group is kept",
+      "input": "R9: (5 sc [stuff here], inc) x2 = 14",
+      "rounds": [{ "round": 9, "total": 14, "boxes": [7, 7], "notes": ["stuff here"] }]
+    },
+    {
+      "name": "in MR is allowed before the total",
+      "input": "R1: 6 sc in MR = 6",
+      "rounds": [{ "round": 1, "total": 6, "boxes": [6], "inMR": true }]
+    },
+    {
+      "name": "in MR is allowed without a total",
+      "input": "R1: 6 sc in MR",
+      "rounds": [{ "round": 1, "total": 6, "boxes": [6], "inMR": true }]
+    },
+    {
+      "name": "The total is optional",
+      "input": "R4: (5 sc, inc) x6",
+      "rounds": [{ "round": 4, "total": 42, "boxes": [7, 7, 7, 7, 7, 7] }]
+    },
+    {
+      "name": "Blank lines are skipped and line numbers count them",
+      "input": "\nR1: 6 sc\n\n\nR2: 6 inc = 11\n",
+      "rounds": [{ "round": 1, "total": 6, "boxes": [6] }],
+      "errors": ["Line 5: adds up to 12, not 11"]
+    },
+    {
+      "name": "Total that does not match is an error",
+      "input": "R7: (5 sc, inc) x6 = 40",
+      "rounds": [],
+      "errors": ["Line 1: adds up to 42, not 40"]
+    },
+    {
+      "name": "Range total that does not match is an error",
+      "input": "R8 to R12: 42 sc = 41",
+      "rounds": [],
+      "errors": ["Line 1: adds up to 42, not 41"]
+    },
+    {
+      "name": "Unknown stitch is an error",
+      "input": "R4: 6 hdcinc",
+      "rounds": [],
+      "errors": ["Line 1: unknown stitch hdcinc"]
+    },
+    {
+      "name": "Nested groups are an error",
+      "input": "R4: ((2 sc, inc) x2, sc) x3",
+      "rounds": [],
+      "errors": ["Line 1: nested groups are not allowed"]
+    },
+    {
+      "name": "A group without a repeat is an error",
+      "input": "R4: (5 sc, inc)",
+      "rounds": [],
+      "errors": ["Line 1: a group needs a repeat such as x6"]
+    },
+    {
+      "name": "An unclosed group is an error",
+      "input": "R4: (5 sc, inc x6",
+      "rounds": [],
+      "errors": ["Line 1: missing ) to close a group"]
+    },
+    {
+      "name": "An unclosed note is an error",
+      "input": "R4: 6 sc [change to pink",
+      "rounds": [],
+      "errors": ["Line 1: missing ] to close a note"]
+    },
+    {
+      "name": "A line without a round is an error",
+      "input": "5 sc, inc",
+      "rounds": [],
+      "errors": ["Line 1: expected a round such as R7: 5 sc"]
+    },
+    {
+      "name": "A round with no stitches is an error",
+      "input": "R4:",
+      "rounds": [],
+      "errors": ["Line 1: no stitches"]
+    },
+    {
+      "name": "A range that ends before it starts is an error",
+      "input": "R12 to R8: 42 sc",
+      "rounds": [],
+      "errors": ["Line 1: R12 to R8 ends before it starts"]
+    },
+    {
+      "name": "Overlapping rounds are an error",
+      "input": "R1: 6 sc\nR2 to R4: 6 sc\nR4: 6 sc",
+      "rounds": [
+        { "round": 1, "total": 6, "boxes": [6] },
+        { "round": 2, "total": 6, "boxes": [6] },
+        { "round": 3, "total": 6, "boxes": [6] },
+        { "round": 4, "total": 6, "boxes": [6] }
+      ],
+      "errors": ["Line 3: R4 already appears on line 2"]
+    },
+    {
+      "name": "Every bad line gets its own error",
+      "input": "R1: 6 sc\nR2: 6 xx\nR3: 6 sc = 9\nR4: (3 sc",
+      "rounds": [{ "round": 1, "total": 6, "boxes": [6] }],
+      "errors": [
+        "Line 2: unknown stitch xx",
+        "Line 3: adds up to 6, not 9",
+        "Line 4: missing ) to close a group"
+      ]
+    },
+    {
+      "name": "Windows line endings work",
+      "input": "R1: 6 sc\r\nR2: 6 inc = 12\r\n",
+      "rounds": [
+        { "round": 1, "total": 6, "boxes": [6] },
+        { "round": 2, "total": 12, "boxes": [12] }
+      ]
+    }
+  ]
+}

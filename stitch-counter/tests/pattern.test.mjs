@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fixtures from './pattern.json' with { type: 'json' };
+import { MAX_CHECKBOXES, MAX_COUNT, MAX_INPUT_CHARS, MAX_ROUNDS, parsePattern } from '../src/pattern.ts';
+
+function summarize(round) {
+  const out = { round: round.round, total: round.total, boxes: round.checkboxes.map((box) => box.made) };
+  if (round.inMR) out.inMR = true;
+  if (round.notes.length) out.notes = round.notes;
+  return out;
+}
+
+for (const fixture of fixtures.cases) {
+  test(fixture.name, () => {
+    const result = parsePattern(fixture.input);
+    assert.deepEqual(result.rounds.map(summarize), fixture.rounds);
+    assert.deepEqual(result.errors.map((error) => error.message), fixture.errors ?? []);
+  });
+}
+
+test('Each repeat is one checkbox and each item outside a repeat is one checkbox', () => {
+  const [round] = parsePattern('R7: 2 sc, (5 sc, inc) x5, 3 sc, inc = 42').rounds;
+  assert.equal(round.checkboxes.length, 8);
+  assert.deepEqual(round.checkboxes.map((box) => box.end), [2, 9, 16, 23, 30, 37, 40, 42]);
+  assert.deepEqual(round.checkboxes.map((box) => box.label), [
+    '2 sc', '(5 sc, inc)', '(5 sc, inc)', '(5 sc, inc)', '(5 sc, inc)', '(5 sc, inc)', '3 sc', 'inc',
+  ]);
+  assert.deepEqual(round.checkboxes.map((box) => [box.repeatNumber, box.repeatCount]), [
+    [1, 1], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [1, 1], [1, 1],
+  ]);
+  assert.equal(round.items[1].kind, 'group');
+  assert.equal(round.items[1].madePerRepeat, 7);
+  assert.equal(round.items[1].text, '(5 sc, inc) x5');
+});
+
+test('Counts multiply the stitch output', () => {
+  const [round] = parsePattern('R1: 3 inc, 2 dec, 4 sc2tog, 2 hdc, 2 dc, tr, st').rounds;
+  assert.deepEqual(round.checkboxes.map((box) => box.made), [6, 2, 4, 2, 2, 1, 1]);
+  assert.equal(round.total, 18);
+});
+
+test('FLO and BLO are kept on the step and do not change its stitches', () => {
+  const [round] = parsePattern('R5: 6 sc FLO, (2 sc BLO, inc) x2').rounds;
+  assert.equal(round.items[0].step.loop, 'FLO');
+  assert.equal(round.items[0].step.made, 6);
+  assert.equal(round.items[1].steps[0].loop, 'BLO');
+  assert.equal(round.total, 6 + 2 * 4);
+});
+
+test('Stitch names and loop markers are case insensitive', () => {
+  const [round] = parsePattern('r3: 6 SC flo = 6').rounds;
+  assert.equal(round.items[0].step.stitch, 'sc');
+  assert.equal(round.items[0].step.loop, 'FLO');
+});
+
+test('Header forms: Round, Rnd, and an en dash range', () => {
+  const result = parsePattern('Round 1: 6 sc\nRnd 2: 6 inc\nR3 – R4: 12 sc');
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.rounds.map((round) => round.round), [1, 2, 3, 4]);
+});
+
+test('A range copies are independent objects', () => {
+  const { rounds } = parsePattern('R2 to R3: 6 sc');
+  rounds[0].items[0].notes.push('changed');
+  assert.deepEqual(rounds[1].items[0].notes, []);
+  assert.equal(rounds[0].line, 1);
+  assert.equal(rounds[1].line, 1);
+});
+
+test('Errors carry the line number and source text', () => {
+  const { errors } = parsePattern('R1: 6 sc\n\n  R2: 6 hdcinc  ');
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].line, 3);
+  assert.equal(errors[0].text, 'R2: 6 hdcinc');
+  assert.equal(errors[0].message, 'Line 3: unknown stitch hdcinc');
+});
+
+test('Error messages use no dashes', () => {
+  const bad = ['R1: 6 xx', 'R2: 6 sc = 9', 'R3: (2 sc', 'R4: (2 sc)', 'x', 'R5 to R4: 6 sc', 'R6: ((2 sc) x2) x2'];
+  for (const line of bad) {
+    for (const error of parsePattern(line).errors) assert.doesNotMatch(error.message, /[-–—]/, error.message);
+  }
+});
+
+test('Input over the size limit is rejected as a whole', () => {
+  const big = `R1: ${'6 sc, '.repeat(Math.ceil(MAX_INPUT_CHARS / 6))}6 sc`;
+  assert.ok(big.length > MAX_INPUT_CHARS);
+  const result = parsePattern(big);
+  assert.deepEqual(result.rounds, []);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0].line, null);
+  assert.match(result.errors[0].message, /longer than 20000/);
+});
+
+test('Input at the size limit still parses', () => {
+  const lines = [];
+  for (let n = 1; n <= 400; n += 1) lines.push(`R${n}: 6 sc`);
+  const text = lines.join('\n');
+  assert.ok(text.length <= MAX_INPUT_CHARS);
+  assert.equal(parsePattern(text).rounds.length, 400);
+});
+
+test('Limits on counts, checkboxes, and round count', () => {
+  assert.match(parsePattern(`R1: ${MAX_COUNT + 1} sc`).errors[0].message, /between 1 and 999/);
+  assert.match(parsePattern('R1: 0 sc').errors[0].message, /between 1 and 999/);
+  assert.match(parsePattern('R1: (sc) x0').errors[0].message, /repeat count/);
+  assert.match(
+    parsePattern(`R1: (sc) x${MAX_COUNT}, (sc) x${MAX_COUNT}`).errors[0].message,
+    new RegExp(`at most ${MAX_CHECKBOXES} checkboxes`),
+  );
+  assert.match(parsePattern(`R1 to R${MAX_ROUNDS + 1}: sc`).errors[0].message, /at most 500 rounds/);
+  assert.match(parsePattern('R0: sc').errors[0].message, /start at 1/);
+  const many = Array.from({ length: MAX_ROUNDS + 1 }, (_, i) => `R${i + 1}: sc`).join('\n');
+  assert.ok(many.length <= MAX_INPUT_CHARS);
+  const result = parsePattern(many);
+  assert.equal(result.rounds.length, MAX_ROUNDS);
+  assert.match(result.errors[0].message, /at most 500 rounds/);
+});
+
+test('Empty input gives no rounds and no errors', () => {
+  assert.deepEqual(parsePattern(''), { rounds: [], errors: [] });
+  assert.deepEqual(parsePattern('\n  \n'), { rounds: [], errors: [] });
+});

@@ -17,7 +17,8 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>1c · MVP screens</td><td>Complete</td><td>18,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1d · Usability iteration</td><td>Pass complete, device retest pending</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>F1 · Reliable updates</td><td>Deployed, iPhone check pending</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>C1 to C5 · Round checklist</td><td>Planned</td><td>51,000 context tokens across five sessions</td><td>Pending</td></tr>
+<tr><td>C1 · Pattern parser</td><td>Complete</td><td>9,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>C2 to C5 · Round checklist</td><td>Planned</td><td>42,000 context tokens across four sessions</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -207,6 +208,36 @@ GitHub Pages deployed `7008d19`, and the live worker and bundle include the fix 
 
 Touch a new `src/pattern.ts`, `tests/pattern.test.mjs`, and `tests/pattern.json`. Pure functions only, with no UI or storage. Estimate 9,000 context tokens. Return parsed rounds with groups and totals, or errors with line numbers. Add a test for each of these: stitches before and after a repeat, `inc`, `dec`, `invdec`, `FLO`, `BLO`, a color change note, a total counted as stitches made, checkbox counts per repeat, ranges, totals that do not match, unknown stitches, nesting, overlapping rounds, `in MR`, and an input size limit.
 
+### Session C1 result
+
+`src/pattern.ts` exports `parsePattern(text)`, which returns `{ rounds, errors }`. It is pure and has no UI or storage. `rounds` holds every line that parsed, in input order. Save only when `errors` is empty. It is added to the typecheck script so it is checked before anything imports it.
+
+**Final format.**
+
+* One round or range per line. Header: `R7:`, `Round 7:` or `Rnd 7:`. Range: `R8 to R12:`, `R8-R12:` or `R8 - 12:` (hyphen or en dash). Case does not matter. Blank lines are skipped, and line numbers count them.
+* Items are separated by commas. An item is `[count] stitch [FLO|BLO]`, or `(stitch items) x N`. `x`, `X`, the multiplication sign and `*` all work. Nesting is an error. A group without `x N` is an error.
+* Stitches: `sc hdc dc tr st` make 1, `inc` makes 2, `dec invdec sc2tog` make 1. The total counts stitches made, so `3 inc` is 6. Anything else is "unknown stitch X".
+* `= total` is optional and may end with `st`, `sts` or `stitches`. A mismatch is "adds up to 42, not 40". Only one `=` is allowed.
+* `[notes]` can appear anywhere, including inside a group and after the total. Commas, parentheses and `=` inside a note are ignored. A note on its own between commas attaches to the item before it. Notes are kept on the item and on `round.notes`, and add no stitches.
+* A trailing `in MR` before or after the total sets `inMR` on the round. It is not allowed mid line.
+* A range makes one independent round object per number, all with the same `line`.
+* Each bad line gets one error, the first problem found: `{ line, text, message }` with `message` such as "Line 4: unknown stitch hdcinc". Input over 20,000 characters returns one error with `line: null`.
+* Limits: counts and repeats 1 to 999, round numbers 1 to 9999, 1,000 checkboxes per round, 500 rounds per pattern.
+* Round output: `items` (single or group, with steps, repeat and stitches made), `checkboxes`, `total`, `inMR`, `notes`. A checkbox has `label`, `made`, `end` (stitch position when done), `itemIndex`, `repeatNumber` and `repeatCount`. `(5 sc, inc) x6` gives 6 checkboxes of 7. The longer R7 gives 8, ending at 2, 9, 16, 23, 30, 37, 40 and 42.
+
+**Decisions on ambiguous points.**
+
+* A line can have several problems, but only the first is reported so the list stays one error per line.
+* Round gaps and out of order rounds are allowed. Only overlaps are errors, and the message names the earlier line.
+* A line with an error does not claim its rounds, so a later line is never blamed for overlapping a broken one.
+* A group with no `x N` is an error instead of meaning one repeat.
+* `in MR` is also accepted after the total, and a missing total is allowed with `in MR`.
+* The total is a stitches made check. Per round counts are not compared with the previous round.
+
+**Deferred.** `ch`, `sl st` and other multi word or zero stitch names, a `x N` after a single stitch, loop markers on a whole group, `in MR` mid line, and `#` comment lines. A plain stitch already needs only a table entry in `STITCH_MADE`. Real patterns will show which matter, so check this at C6.
+
+All 61 tests passed, with 20 existing and 41 new for the parser. They cover each C1 case, ranges, a Windows line ending, error line numbers, size and count limits, and no dashes in messages. Cases that future ports can reuse are in `tests/pattern.json`. TypeScript checking and the production build passed. Actual context growth was unavailable. Next is C2.
+
 ### Session C2 · Data model and migration
 
 Touch `src/counter.ts`, `src/storage.ts`, `src/backup.ts`, and tests. Estimate 12,000 context tokens. Move the counter state to version 2 with `settings.pattern` holding the parsed rounds and the source text. Add `checkGroup`, take the target from the pattern, and auto advance pattern rounds. Upgrade IndexedDB to schema 3 inside the upgrade transaction, migrating guides and round targets. Export backup version 2 and keep importing version 1. Verify the existing project keeps its position and Undo, Undo after the last group returns to that group's start, pattern edits never move the position, and an aborted upgrade leaves data intact.
@@ -232,4 +263,4 @@ Use the strongest model to review C1 to C5, then try a real amigurumi pattern on
 
 ### Results
 
-Planning added the C1 parser cases, the C5 resume summary, and the F1 iPhone check. The next step is to deploy F1 and check it on iPhone, then start C1.
+Planning added the C1 parser cases, the C5 resume summary, and the F1 iPhone check. C1 is built and committed, not deployed because nothing imports it yet. The F1 iPhone check is still pending and is faster by hand. The next step is C2.
