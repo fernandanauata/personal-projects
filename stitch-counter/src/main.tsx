@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { announce, mountAnnouncer } from './announcer.ts';
 import { validateBackup } from './backup.ts';
 import type { Backup, Preferences, Project } from './backup.ts';
+import { inactive } from './inactive.ts';
 import { Counter } from './screens/Counter.tsx';
 import { Projects } from './screens/Projects.tsx';
 import { Settings } from './screens/Settings.tsx';
@@ -52,7 +53,7 @@ function UpdateBanner() {
 
   return <p class="update">
     {bannerText[current]}
-    <button class="primary" aria-disabled={pending} onClick={() => void reload()}>{pending ? 'Reloading' : 'Reload'}</button>
+    <button class="primary" {...inactive(pending)} onClick={() => void reload()}>{pending ? 'Reloading' : 'Reload'}</button>
   </p>;
 }
 
@@ -196,12 +197,14 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
   return <main>
     <UpdateBanner />
     <nav aria-label="Screens">
-      {(['Projects', 'Counter', 'Setup', 'Settings'] as const).map((item) =>
-        <button key={item} aria-current={item === page ? 'page' : undefined}
-          disabled={busy || ((item === 'Counter' || item === 'Setup') && !project)}
-          onClick={() => navigate(item)}>{item}</button>,
-      )}
+      {(['Projects', 'Counter', 'Setup', 'Settings'] as const).map((item) => {
+        const why = busy ? 'why-import' : !project && (item === 'Counter' || item === 'Setup') ? 'why-project' : undefined;
+        return <button key={item} aria-current={item === page ? 'page' : undefined} {...inactive(Boolean(why), why)}
+          onClick={() => { if (!why) navigate(item); }}>{item}</button>;
+      })}
     </nav>
+    <span id="why-import" hidden>Importing a backup. Please wait.</span>
+    <span id="why-project" hidden>Open or create a project first.</span>
     {error && <p role="alert">{error}</p>}
     {/* Projects places its own message beside the project it is about. */}
     {notice && page !== 'Projects' && <p class="notice">{notice}</p>}

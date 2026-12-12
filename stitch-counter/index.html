@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" href="%BASE_URL%icons/counter-180.png" />
     <title>Crochet Counter</title>
     <style>
-      :root { font-family: system-ui, sans-serif; color-scheme: light dark; }
+      :root { font-family: system-ui, sans-serif; color-scheme: light dark; --inactive-border: 1px dashed GrayText; }
       main { max-width: 33rem; margin: auto; padding: 1rem; }
       nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; margin-bottom: 1.5rem; }
       h1, h2, p { margin-block: 0 0.75rem; overflow-wrap: anywhere; }
@@ -17,7 +17,6 @@
       button, input, textarea { font: inherit; min-height: 2.75rem; box-sizing: border-box; }
       button { padding-inline: 0.65rem; border: 1px solid GrayText; border-radius: 0.5rem; touch-action: manipulation; }
       button:enabled { cursor: pointer; }
-      button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
       .notice { padding: 0.5rem 0.75rem; background: Canvas; border: 1px solid GrayText; border-radius: 0.5rem; }
       .update { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
       .build { color: GrayText; }
@@ -50,6 +49,10 @@
       .preview { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
       .preview th, .preview td { padding: 0.3rem 0.4rem; border-bottom: 1px solid GrayText; text-align: start; }
       .preview td { text-align: end; }
+      /* The one inactive look. Last, so it beats the fills above. The dashed border and missing fill carry it without color. */
+      button[aria-disabled="true"], input[type="file"][aria-disabled="true"], .toggle:has([aria-disabled="true"]) {
+        background: transparent; border: var(--inactive-border); color: GrayText; cursor: default;
+      }
     </style>
   </head>
   <body>

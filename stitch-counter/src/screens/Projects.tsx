@@ -2,6 +2,7 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Project } from '../backup.ts';
 import { getProgress, isPositiveInteger } from '../counter.ts';
+import { inactive } from '../inactive.ts';
 
 interface Props {
   projects: Project[];
@@ -23,6 +24,9 @@ export function Projects({ projects, notice, open, create, rename, duplicate, ar
   const [startingRound, setStartingRound] = useState('1');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+
+  const nameField = useRef<HTMLInputElement>(null);
+  const roundField = useRef<HTMLInputElement>(null);
 
   // Archive, Restore and Delete take the focused button away, so focus moves to a neighbour.
   const headings = useRef(new Map<string, HTMLHeadingElement>());
@@ -92,12 +96,14 @@ export function Projects({ projects, notice, open, create, rename, duplicate, ar
   return <>
     <h1 tabIndex={-1} ref={title}>Projects</h1>
     {!anchored && noticeLine}
-    {creating ? <form class="stack" onSubmit={(event) => {
+    {creating ? <form class="stack" noValidate onSubmit={(event) => {
       event.preventDefault();
       if (pending) return;
       const round = Number(startingRound);
-      if (!name.trim() || !isPositiveInteger(round)) {
+      const invalid = !name.trim() ? nameField : !isPositiveInteger(round) ? roundField : null;
+      if (invalid) {
         setError('Enter a project name and a positive whole starting round.');
+        invalid.current?.focus();
         return;
       }
       setError('');
@@ -109,15 +115,16 @@ export function Projects({ projects, notice, open, create, rename, duplicate, ar
         setPending(false);
       });
     }}>
-      <label>Project name<input required value={name} onInput={(event) => setName(event.currentTarget.value)} /></label>
-      <label>Starting round<input type="number" min="1" step="1" required value={startingRound}
+      <label>Project name<input ref={nameField} required value={name} onInput={(event) => setName(event.currentTarget.value)} /></label>
+      <label>Starting round<input ref={roundField} type="number" min="1" step="1" required value={startingRound}
         onInput={(event) => setStartingRound(event.currentTarget.value)} /></label>
       {error && <p role="alert">{error}</p>}
       <div class="actions">
         {/* aria-disabled, not disabled, so focus stays put while saving. The submit handler and Cancel ignore clicks. */}
-        <button class="primary" aria-disabled={pending}>Create project</button>
-        <button type="button" aria-disabled={pending} onClick={() => { if (!pending) setCreating(false); }}>Cancel</button>
+        <button class="primary" {...inactive(pending, 'why-creating')}>Create project</button>
+        <button type="button" {...inactive(pending, 'why-creating')} onClick={() => { if (!pending) setCreating(false); }}>Cancel</button>
       </div>
+      <span id="why-creating" hidden>Saving your project.</span>
     </form> : <button class="primary" onClick={() => {
       setName('');
       setStartingRound('1');

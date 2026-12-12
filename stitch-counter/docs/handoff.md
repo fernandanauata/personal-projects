@@ -403,13 +403,7 @@ Checked in a browser: a forced write failure kept the form, the values and focus
 
 Checked in a browser with scripted clicks: with a temporary 3 second delay (removed), repeat clicks on Create and a click on Cancel left the form open, kept focus on Create and made one project. Focus and spoken text matched for rename, duplicate, archive, restore and delete. Setup save, export, import, a bad import and the newer version banner behaved as described. All 83 tests (1 new for the announcer), TypeScript checking and the build passed. Actual context growth was unavailable. Not checked: any screen reader, the "Update ready" banner, the Reload pending state and the cancelled prompt recovery.
 
-**VoiceOver checks, by hand.**
-
-1. Force a create failure and confirm the alert is spoken.
-2. Delete and archive: confirm both the new focus and "Deleted" or "Archived" are heard, and neither cuts off the other. If the focus move cuts off the announcement, delay the announcement by about 200 ms.
-3. Save Setup, export and import: confirm each done message is spoken once.
-
-**After the next GitHub Pages deploy, by hand.** Test the "Update ready" banner and the Reload button's "Reloading" state.
+Manual checks for this batch are in the Deferred accessibility test pass below.
 
 **Batch 3 · Pattern errors. After batch 2.** In `src/screens/Setup.tsx` and the `pattern.ts` messages:
 
@@ -421,7 +415,7 @@ Checked in a browser with scripted clicks: with a temporary 3 second delay (remo
 
 **On hold.**
 
-* **Count announcements (A6).** Approved with changes on December 12, 2026. Build after the user's VoiceOver checks.
+* **Count announcements (A6).** Approved with changes on December 12, 2026. Unblocked the same day. Build after the inactive states are reviewed.
   * The count stays visible but stops being a live region, so taps are silent.
   * A round change from completion or Next round speaks "Round 29" through the announcer. Completion speaks "Round 28 complete. Round 29" once, and the visible cue stops being its own live region.
   * An Undo that crosses a round speaks "Back to round 28".
@@ -430,7 +424,7 @@ Checked in a browser with scripted clicks: with a temporary 3 second delay (remo
   * Added December 12, 2026: when the last pattern round finishes, speak "Pattern complete" instead of announcing a next round. With multi part patterns (future) this becomes "Part complete" for one part and "Pattern complete" for the whole pattern.
   * **Open question for the user.** Should finishing the pattern also get a visual celebration moment, and what would it look like? Any animation must respect `prefers-reduced-motion`. Do not build it without a decision.
   * **Held for the user's decision.** Whether a round change also speaks the next round's instruction, such as "Round 29: 30 sc". Do not build it without approval.
-* **Checklist focus (A5).** The user tests it in a browser first. The suspicion is that the pressed group becomes `disabled`, so focus is lost. Likely fixes are `aria-disabled`, or moving focus to the next group. Do not change it until the user reports what happens.
+* **Checklist focus (A5).** No longer a blocker. The approved inactive states keep the pressed group focusable, and the result is checked in the deferred pass.
 * **Playwright and axe.** Not installed. The user runs axe DevTools by hand and may paste results.
 
 **Batch 4 · Saving and failed states while counting (A7). After batch 3.** Scheduled December 12, 2026.
@@ -461,7 +455,22 @@ December 12, 2026. The pinned message could cover the focused element (WCAG 2.4.
 
 All 83 tests, TypeScript checking and the build passed. A browser pane run at phone width found the message and the focused control both on screen with no overlap after all five actions. Not checked: a screen reader or a real iPhone. Actual context growth was unavailable. Committed, not pushed.
 
-### Inactive states · approved, not built
+### Deferred accessibility test pass
+
+Deferred December 12, 2026 by the user. All VoiceOver and manual accessibility testing happens in one pass. **It must be done before Phase 1 is considered complete or before the Apple Watch phase starts, whichever comes first.** Feature work does not wait on it. Use VoiceOver on iPhone, plus a keyboard on macOS. The longer checklist in `ACCESSIBILITY_REVIEW.md` still applies.
+
+1. Force a create failure and confirm the alert is spoken.
+2. Delete and archive: confirm the new focus and "Deleted" or "Archived" are both heard.
+3. Focus cut off: if the focus move cuts off "Deleted" or "Archived", delay the announcement by about 200 ms.
+4. Save Setup, export and import: confirm each done message is spoken once.
+5. Checklist focus (A5): check and uncheck groups with a keyboard and VoiceOver and confirm focus stays on a useful control, including when the round changes.
+6. Update banner and Reload, after a GitHub Pages deploy: the "Update ready" banner and the "Reloading" state, including a cancelled unsaved changes prompt.
+7. Count announcements: taps are silent, round changes, Undo across a round, "Pattern complete" and "Read current count" are spoken as approved.
+8. Save button states: "Save setup", "Save changes", "Saving…", "Saved" and the failure message.
+9. Project messages: rename, duplicate, archive, restore and delete are spoken and visible on a real iPhone without covering the focused control.
+10. Inactive states: each inactive control can be focused, is announced as dimmed, and reads its reason.
+
+### Inactive states · approved
 
 Decided December 12, 2026. **Wait for the user's A5 checklist focus result on the current build before building.**
 
@@ -494,7 +503,20 @@ Decided December 12, 2026. **Wait for the user's A5 checklist focus result on th
 
 **Unchecking several groups. Accepted December 12, 2026.** Groups are read from one stitch count, so unchecking a group also unchecks every later one. Move the count to the start of the tapped group as one Undo step. When more than one group clears, announce it and show it on screen as "Groups 2 to 4 unchecked". For one group, use "Group 2 unchecked". The message must not cover the focused element. A finished round moves on at once, so its groups cannot be unchecked from the checklist and Undo still covers that.
 
-**Next step.** The user reports the A5 result. Do not build before then.
+**Unblocked December 12, 2026.** The A5 check moved to the deferred pass.
+
+**Result.** Built as approved. `src/inactive.ts` gives a control `aria-disabled` and its reason, each click handler ignores the press, and one style in `index.html` uses a dashed border with no fill. No control uses `disabled` now. Save and Create use `noValidate` and move focus to the first invalid field. A new `uncheckGroup` action moves the count to the start of the tapped group as one Undo step, with a new case in `tests/transitions.json`.
+
+**Decisions on ambiguous points, for review.**
+
+* Save stays active when the pattern box holds unreadable text, so pressing it shows the error. That text still does not trigger the leave warning until batch 3.
+* A pattern error moves focus to the pattern box.
+* Both "Group 2 unchecked" and the message for several groups are spoken and shown below the checklist until the next counting action. Changed at review.
+* Unchecking plays no stitch sound.
+
+All 84 tests, TypeScript checking and the production build passed. A browser pane run with scripted clicks checked the inactive attributes and reasons, the invalid field focus, checking and unchecking with focus kept, the importing state, and no console errors. Not checked: any screen reader, real keyboard use or a real iPhone. Actual context growth was unavailable. Approved and committed December 12, 2026, not pushed.
+
+**Held for the palette work.** Checked groups must not look inactive. They get a sage treatment plus a check mark, clearly different from the dashed inactive style.
 
 ## Future feature: pattern import
 

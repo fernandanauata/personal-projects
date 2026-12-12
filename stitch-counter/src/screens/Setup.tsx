@@ -3,6 +3,7 @@ import { announce } from '../announcer.ts';
 import type { Project } from '../backup.ts';
 import { isPositiveInteger } from '../counter.ts';
 import type { CounterSettings } from '../counter.ts';
+import { inactive } from '../inactive.ts';
 import { parsePattern } from '../pattern.ts';
 import { previewRows, summarizePattern } from '../patternPreview.ts';
 
@@ -56,6 +57,11 @@ export function Setup({ project, onDirtyChange, save }: Props) {
   }, [failed]);
 
   const done = saved && !dirty;
+  // Unreadable pattern text does not count as a change, but Save must stay active to explain it.
+  const unchanged = !dirty && !parsed.errors.length;
+  const nameField = useRef<HTMLInputElement>(null);
+  const targetField = useRef<HTMLInputElement>(null);
+  const patternField = useRef<HTMLTextAreaElement>(null);
 
   function edited() {
     setSaved(false);
@@ -63,14 +69,17 @@ export function Setup({ project, onDirtyChange, save }: Props) {
   }
 
   async function submit() {
-    if (saving.current || done) return;
+    if (saving.current || unchanged) return;
     setFailed(false);
-    if (!name.trim() || !isPositiveInteger(Number(defaultTarget))) {
+    const invalid = !name.trim() ? nameField : !isPositiveInteger(Number(defaultTarget)) ? targetField : null;
+    if (invalid) {
       setError('Enter a project name and a positive whole number for the default target.');
+      invalid.current?.focus();
       return;
     }
     if (parsed.errors.length) {
       setError('Fix the pattern lines below. Nothing was saved.');
+      patternField.current?.focus();
       return;
     }
     setError('');
@@ -93,12 +102,12 @@ export function Setup({ project, onDirtyChange, save }: Props) {
 
   return <>
     <h1>Setup</h1>
-    <form class="stack" onInput={edited} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <label>Project name<input required value={name} onInput={(event) => setName(event.currentTarget.value)} /></label>
-      <label>Default stitch target<input type="number" min="1" required value={defaultTarget}
+    <form class="stack" noValidate onInput={edited} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <label>Project name<input ref={nameField} required value={name} onInput={(event) => setName(event.currentTarget.value)} /></label>
+      <label>Default stitch target<input ref={targetField} type="number" min="1" required value={defaultTarget}
         onInput={(event) => setDefaultTarget(event.currentTarget.value)} /></label>
       <label>Pattern lines <span class="muted">(optional)</span>
-        <textarea rows={8} spellcheck={false} value={source} placeholder="R7: (5 sc, inc) x6 = 42"
+        <textarea ref={patternField} rows={8} spellcheck={false} value={source} placeholder="R7: (5 sc, inc) x6 = 42"
           onInput={(event) => setSource(event.currentTarget.value)} />
       </label>
       {parsed.errors.length > 0 && <section aria-labelledby="pattern-errors">
@@ -123,9 +132,10 @@ export function Setup({ project, onDirtyChange, save }: Props) {
         onInput={(event) => setNotes(event.currentTarget.value)} /></label>
       {error && <p role="alert">{error}</p>}
       {/* aria-disabled, not disabled, so focus stays on the button. submit ignores the click. */}
-      <button class="primary" aria-disabled={slow || done}>
+      <button class="primary" {...inactive(slow || unchanged, !slow && !done ? 'why-save' : undefined)}>
         {slow ? 'Saving…' : dirty ? 'Save changes' : done ? <>Saved <span aria-hidden="true">✓</span></> : 'Save setup'}
       </button>
+      {unchanged && !slow && !done && <p class="muted" id="why-save">No changes to save.</p>}
       {failed && <p role="alert" ref={failure}>Couldn't save. Your changes are still here.</p>}
     </form>
   </>;

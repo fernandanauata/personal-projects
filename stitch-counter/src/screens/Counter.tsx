@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { announce } from '../announcer.ts';
 import type { Project } from '../backup.ts';
 import { getProgress } from '../counter.ts';
 import type { CounterAction } from '../counter.ts';
+import { inactive } from '../inactive.ts';
 import { useScreenWakeLock } from '../wakeLock.ts';
 
 interface Props {
@@ -31,6 +33,20 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
     if (box && current) box.scrollTop = current.offsetTop - box.offsetTop - box.clientHeight / 2 + current.offsetHeight / 2;
   }, [round, currentGroup]);
   const countingDone = remaining === 0;
+  const [unchecked, setUnchecked] = useState('');
+
+  function act(action: CounterAction) {
+    setUnchecked('');
+    return save(action);
+  }
+
+  async function uncheck(index: number) {
+    const last = (currentGroup < 0 ? boxes.length : currentGroup) - 1;
+    if (!await act({ type: 'uncheckGroup', round, index })) return;
+    const message = last > index ? `Groups ${index + 1} to ${last + 1} unchecked` : `Group ${index + 1} unchecked`;
+    announce(message);
+    setUnchecked(message);
+  }
 
   async function add(action: CounterAction) {
     let context: AudioContext | undefined;
@@ -42,7 +58,7 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
         // Audio is optional on browsers that restrict playback.
       }
     }
-    if (!await save(action) || context?.state !== 'running') return;
+    if (!await act(action) || context?.state !== 'running') return;
     const tone = context.createOscillator();
     const volume = context.createGain();
     tone.frequency.value = 660;
@@ -71,10 +87,13 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
             current && count > start ? `${count - start} of ${box.made} st` : `${box.made} st`,
           ].filter(Boolean).join(', ');
           return <li key={index}>
-            <button role="checkbox" aria-checked={done} disabled={!current}
+            <button role="checkbox" aria-checked={done} {...inactive(!done && !current, 'why-group')}
               class={done ? 'done' : current ? 'current' : ''}
               data-current={current ? 'true' : undefined}
-              onClick={() => void add({ type: 'checkGroup', round, index })}>
+              onClick={() => {
+                if (done) void uncheck(index);
+                else if (current) void add({ type: 'checkGroup', round, index });
+              }}>
               <span aria-hidden="true">{done ? '\u2713' : ''}</span>
               <span>{box.label}</span>
               <small>{detail}</small>
@@ -82,22 +101,28 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
           </li>;
         })}
       </ol>
+      <span id="why-group" hidden>Finish group {currentGroup + 1} first.</span>
+      {/* Below the list, so it never covers or moves the focused group. */}
+      {unchecked && <p class="muted">{unchecked}</p>}
     </section>}
     {patternComplete && <p>Pattern complete</p>}
     <p class="cue" role="status">{completedRound !== null && `Round ${completedRound} complete`}</p>
-    <button class="add" disabled={count === Number.MAX_SAFE_INTEGER} onClick={() => void add({ type: 'add' })}>
+    <button class="add" onClick={() => void add({ type: 'add' })}>
       <span key={tick} class={tick ? 'tap' : ''}>Add stitch</span>
     </button>
     <div class="actions">
-      <button disabled={countingDone} onClick={() => void add({ type: 'addBatch', round })}>
+      <button {...inactive(countingDone, 'why-batch')} onClick={() => { if (!countingDone) void add({ type: 'addBatch', round }); }}>
         {remaining > 0 && remaining < 10 ? `Add remaining ${remaining}` : '+10 stitches'}
       </button>
-      <button disabled={!project.history.length} onClick={() => void save({ type: 'undo' })}>Undo</button>
-      <button disabled={round === Number.MAX_SAFE_INTEGER} onClick={() => void save({ type: 'nextRound' })}>Next round</button>
-      <button disabled={!count} onClick={() => {
-        if (window.confirm('Reset the current round to zero stitches?')) void save({ type: 'resetRound' });
+      <button {...inactive(!project.history.length, 'why-undo')} onClick={() => { if (project.history.length) void act({ type: 'undo' }); }}>Undo</button>
+      <button onClick={() => void act({ type: 'nextRound' })}>Next round</button>
+      <button {...inactive(!count, 'why-reset')} onClick={() => {
+        if (count && window.confirm('Reset the current round to zero stitches?')) void act({ type: 'resetRound' });
       }}>Reset round</button>
     </div>
+    <span id="why-batch" hidden>This round has reached its target.</span>
+    <span id="why-undo" hidden>Nothing to undo yet.</span>
+    <span id="why-reset" hidden>This round is already at 0.</span>
     {keepScreenAwake && unavailable && <small role="status">Screen wake lock is unavailable.</small>}
   </>;
 }

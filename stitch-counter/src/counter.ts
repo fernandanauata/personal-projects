@@ -30,6 +30,7 @@ export type CounterAction =
   | { type: 'add' }
   | { type: 'addBatch'; round: number }
   | { type: 'checkGroup'; round: number; index: number }
+  | { type: 'uncheckGroup'; round: number; index: number }
   | { type: 'nextRound' }
   | { type: 'resetRound' }
   | { type: 'undo' }
@@ -124,6 +125,12 @@ export function transition(state: CounterState, action: CounterAction): Transiti
         ? { round: round + 1, count: 0 }
         : { round, count: nextCount };
       return move(state, nextPosition, completedRound);
+    }
+    case 'uncheckGroup': {
+      const boxes = patternRoundAt(settings, round)?.checkboxes;
+      // Only a finished group in this round can be unchecked. Later groups clear with it, since all read one count.
+      if (action.round !== round || !boxes?.[action.index] || boxes[action.index].end > count) return unchanged;
+      return move(state, { round, count: action.index > 0 ? boxes[action.index - 1].end : 0 });
     }
     case 'nextRound':
       return round === Number.MAX_SAFE_INTEGER ? unchanged : move(state, { round: round + 1, count: 0 });
