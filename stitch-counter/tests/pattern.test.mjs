@@ -166,3 +166,27 @@ test('A whole markdown section with a fenced pattern pastes without errors', () 
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.rounds.map((round) => round.round), [1, 2, 3]);
 });
+
+test('A total in parentheses at the end reads like = total', () => {
+  const text = [
+    'R1: 4sc in MR',
+    'R2: (1sc, inc) *2 (6)',
+    'R3: (1sc, inc) *3 (9 sts)',
+    'R4: (2sc, inc) *3 (12) [marker]',
+    'R5: (3sc, inc) *3 (15)',
+    'R6: 15sc',
+    'R7: 6 sc in MR (6)',
+    'R8: 6 sc (6) in MR',
+  ].join('\n');
+  const result = parsePattern(text);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.rounds.map((round) => round.total), [4, 6, 9, 12, 15, 15, 6, 6]);
+  assert.deepEqual(result.rounds.map((round) => round.inMR), [true, false, false, false, false, false, true, true]);
+  assert.deepEqual(result.rounds[3].notes, ['marker']);
+});
+
+test('A parenthesized total that does not match is an error, and a group without x N still is one', () => {
+  assert.deepEqual(parsePattern('R2: (1sc, inc) *2 (7)').errors.map((e) => e.message), ['Line 1: adds up to 6, not 7']);
+  assert.equal(parsePattern('R2: (1sc, inc) (6)').errors.length, 1);
+  assert.equal(parsePattern('R2: 6 sc = 6 (6)').errors.length, 1);
+});

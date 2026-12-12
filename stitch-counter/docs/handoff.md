@@ -372,3 +372,7 @@ Use the strongest model to review C1 to C5, then try a real amigurumi pattern on
 ### Results
 
 C1, its x N follow up, C2, C3 and C4 are built and committed locally, not pushed. The F1 iPhone check passed. The synthetic migration gate passed. The next step is C5. Before the first push, export a backup from the deployed app on the phone and keep it, then decide whether to push after C5 or now.
+
+### Follow up · Total in parentheses
+
+Patterns pasted from other sources often end a line with the total in parentheses, as in `R2: (1sc, inc) *2 (6)`. The parser now reads a trailing `(6)` or `(6 sts)` the same as `= 6`, including a mismatch error, with notes or `in MR` before or after it. A parenthesis holding only a number is never a valid group, so there is no clash with groups, which still need `x N`. Using both `= 6` and `(6)` on one line is still an error. All 82 tests, TypeScript checking and the production build passed. Committed locally and not pushed, so the deployed app still shows the old error until the next push.

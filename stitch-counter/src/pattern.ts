@@ -262,6 +262,14 @@ function parseBody(body: string): ParsedBody {
     if (!match) fail(`can't read the total "${tail.text}"`);
     declared = Number(match[1]);
     head = masked.slice(0, equals);
+  } else {
+    // A total in parentheses at the end, such as "(6)" or "(6 sts)", reads like "= 6".
+    // A group always needs "x N", so a parenthesis holding only a number is never a group.
+    const bare = /^(.*?)\(\s*(\d+)\s*(?:sts?|stitches)?\s*\)((?:\s*\u0001\d+\u0002)*(?:\s+in\s+MR)?)\s*$/is.exec(masked);
+    if (bare) {
+      declared = Number(bare[2]);
+      head = `${bare[1]}${bare[3]}`;
+    }
   }
 
   const headParts = stripInMR(head.trim());
