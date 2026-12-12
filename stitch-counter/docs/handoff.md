@@ -461,6 +461,41 @@ December 12, 2026. The pinned message could cover the focused element (WCAG 2.4.
 
 All 83 tests, TypeScript checking and the build passed. A browser pane run at phone width found the message and the focused control both on screen with no overlap after all five actions. Not checked: a screen reader or a real iPhone. Actual context growth was unavailable. Committed, not pushed.
 
+### Inactive states · approved, not built
+
+Decided December 12, 2026. **Wait for the user's A5 checklist focus result on the current build before building.**
+
+**Rules.** Use `aria-disabled` plus a click guard, never `disabled`, so the control stays focusable. Use one shared inactive style token everywhere. Do not show the state by color alone: also remove the fill or change the border. Expose a reason with `aria-describedby` where it is not obvious. The reason is visible text under Save. Everywhere else it is for screen readers only.
+
+<table>
+<thead><tr><th>Control</th><th>Inactive when</th><th>Reason</th></tr></thead>
+<tbody>
+<tr><td>Nav: Counter, Setup</td><td>No active project is selected</td><td>Open or create a project first.</td></tr>
+<tr><td>Nav: all four</td><td>A backup is importing</td><td>Importing a backup. Please wait.</td></tr>
+<tr><td>Settings checkboxes, Export, Import</td><td>A backup is importing</td><td>Same as above</td></tr>
+<tr><td>Save setup</td><td>No changes</td><td>No changes to save.</td></tr>
+<tr><td>Saved ✓ or Saving…</td><td>Just saved, or a slow save</td><td>None, the label says it</td></tr>
+<tr><td>Create project, Cancel</td><td>The project is saving</td><td>Saving your project.</td></tr>
+<tr><td>Reload on the update bar</td><td>Already reloading</td><td>None, the label says it</td></tr>
+<tr><td>+10 stitches or Add remaining</td><td>Count is at or over target</td><td>This round has reached its target.</td></tr>
+<tr><td>Undo</td><td>No history</td><td>Nothing to undo yet.</td></tr>
+<tr><td>Reset round</td><td>Count is 0</td><td>This round is already at 0.</td></tr>
+<tr><td>Upcoming checklist group</td><td>An earlier group is not finished</td><td>Finish group 3 first. The number is the current group. The user may revisit this.</td></tr>
+</tbody>
+</table>
+
+**Changes to current behavior.**
+
+* **Create project** stays active when the name or starting round is invalid. Pressing it shows the inline error and moves focus to the first invalid field. Save does the same.
+* **Fact from code.** Both forms use `required` fields, so the browser's own prompt currently stops an empty field before the inline error can show. Neither form moves focus to the invalid field today.
+* **Accepted December 12, 2026.** Add `noValidate` to the Save and Create forms and move focus to the first invalid field.
+* **Count and round limits** have no inactive state. Add stitch and Next round stay active and clamp silently.
+* **Checked groups** stay active. Tapping one unchecks it and the announcer says "Group 2 unchecked". This replaces the earlier rule that unchecking is Undo, and drops the proposed "Use Undo to uncheck" reason.
+
+**Unchecking several groups. Accepted December 12, 2026.** Groups are read from one stitch count, so unchecking a group also unchecks every later one. Move the count to the start of the tapped group as one Undo step. When more than one group clears, announce it and show it on screen as "Groups 2 to 4 unchecked". For one group, use "Group 2 unchecked". The message must not cover the focused element. A finished round moves on at once, so its groups cannot be unchecked from the checklist and Undo still covers that.
+
+**Next step.** The user reports the A5 result. Do not build before then.
+
 ## Future feature: pattern import
 
 Importing written patterns, and later charts, as a reviewed list of parts and rounds. Scope, pipeline and data model are in [the pattern samples README](../pattern%2Dsamples/README.md). Nothing is built. The `pattern-samples/` folder is ignored by git because it reproduces a paid pattern and the repo is public, so that link works only in a local checkout that has the folder. Never commit it or copy its pattern text into the repo.
