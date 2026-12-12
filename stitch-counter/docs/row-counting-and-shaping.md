@@ -1,5 +1,7 @@
 # Row counting and shaping implementation plan
 
+**Superseded in part on December 11, 2026.** The round checklist in the handoff replaces sections 1 and 3. Recurring row actions moved to future features. Section 2 remains a later candidate, and its output should become pattern lines.
+
 Keep the current palette. Build the row counter first, the calculator second, and connect them in the final pass. Each session ends with a feature that can be tested independently.
 
 ## 1. Row counter and recurring actions

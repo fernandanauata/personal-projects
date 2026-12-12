@@ -16,6 +16,8 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>1b · Offline install</td><td>Complete</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1c · MVP screens</td><td>Complete</td><td>18,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1d · Usability iteration</td><td>Pass complete, device retest pending</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>F1 · Reliable updates</td><td>Planned</td><td>10,000 context tokens</td><td>Pending</td></tr>
+<tr><td>C1 to C5 · Round checklist</td><td>Planned</td><td>51,000 context tokens across five sessions</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -173,4 +175,66 @@ All 19 tests, TypeScript checking, and the production build passed. At the Pages
 
 ### Row counting and shaping planning
 
-The user prioritized a saved row counter with recurring actions and a calculator for evenly spaced increases and decreases. Keep the existing palette. The [implementation plan](row%2Dcounting%2Dand%2Dshaping.md) covers the row counter, calculator, and saved shaping instructions. All 19 existing tests, TypeScript checking, and the production build passed. Actual context growth was unavailable. Next session implements the row counter and recurring actions.
+The user prioritized a saved row counter with recurring actions and a calculator for evenly spaced increases and decreases. The [implementation plan](row%2Dcounting%2Dand%2Dshaping.md) covers the row counter, calculator, and saved shaping instructions. All 19 existing tests, TypeScript checking, and the production build passed. Actual context growth was unavailable. Next session implements the row counter and recurring actions.
+
+## Field test plan
+
+Planned December 11, 2026 from field test findings. No app code changed.
+
+### Session F1 · Reliable updates
+
+**Bug.** Regular Safari keeps showing an old build while a private window shows the latest.
+
+* **High confidence, inference from `src/sw.js`.** The worker serves the shell cache first and never calls `skipWaiting`. A new worker waits until every tab and the Home Screen app have closed, which rarely happens on iPhone, so the old shell keeps loading. A private window has no worker, so it shows the latest build.
+
+Touch `src/sw.js`, `src/main.tsx`, a new `src/update.ts`, `src/storage.ts`, `src/screens/Settings.tsx`, and `vite.config.ts`. Estimate 10,000 context tokens.
+
+1. Register with `updateViaCache: 'none'` and call `registration.update()` at launch and whenever the page returns to the foreground.
+2. In the worker, call `skipWaiting` during install, keep `clients.claim`, and keep cache first serving for offline use. Activation still deletes only this app's shell caches and never touches IndexedDB.
+3. When `controllerchange` fires on a page that already had a controller, show a bar that says "Update ready" with a Reload button. Reload waits until the save queue is idle and reloads only once.
+4. Handle `versionchange` on the database. Instead of closing silently and failing the next save, show "A newer version is open. Reload to continue." This matters before the schema 3 upgrade in C2.
+5. Inject a short build ID and show it in Settings so a device can confirm which build it runs.
+
+Verify locally in Chromium at the Pages path: install build A, count, serve build B, return to the tab, see the bar, reload, and confirm the count, Undo, and preferences. Repeat offline. Phones already stuck on the old build pick up the fix after one or two reloads, because the new worker no longer waits. Checking Safari and the Home Screen app on iPhone is faster by hand.
+
+### Round checklist decisions
+
+* **Format.** One round per line: `R7: (5 sc, inc) x6 = 42`. A range such as `R8 to R12: 42 sc = 42`, or the common hyphen form, makes identical rounds. Items are separated by commas. An item is an optional count and a stitch, or a group in parentheses followed by `x` and a number. Nesting is not allowed. The `= total` is optional, but a mismatch is an error. Text in square brackets at the end is a note, such as `[change color]`. A trailing `in MR` is allowed. Blank lines are skipped.
+* **Stitch output.** `sc`, `hdc`, `dc`, `tr`, and `st` make 1. `inc` makes 2. `dec`, `invdec`, and `sc2tog` make 1 from 2. An unknown stitch is an error on that line.
+* **Groups.** Each repetition of a parenthesized group is one checklist group, and each other item is one group. `R7` above shows six groups of 7 stitches.
+* **Validation.** List every error with its line number and text, such as "Line 4: unknown stitch hdcinc" or "Line 6: adds up to 40, not 42". Rounds must not overlap. Nothing saves while errors remain.
+* **One counter, no parallel state.** The checklist is a view of the existing round and stitch position. Checking a group moves the count to the end of that group as one Undo step. A group counts as done when the count has reached its end. Add stitch and the batch control still work inside a group, and the group checks itself off when the count reaches its end. Only the current group can be checked. Unchecking is Undo.
+* **Completion.** A round with a pattern line uses its total as the target and always moves to the next round on completion, keeping the existing cue. Rounds without a line use the default target and the auto advance setting. After the last pattern round, Counter shows "Pattern complete" and continues as a plain counter.
+* **What gets replaced.** Pattern lines replace the per round targets, instructions, and repeats. The current `completeRepeat` becomes `checkGroup`. Existing guides migrate to equal groups, and plain round targets migrate to `N st` lines. In the [shaping plan](row%2Dcounting%2Dand%2Dshaping.md), sections 1 and 3 are superseded. Recurring row actions move to future features. The calculator in section 2 stays a later candidate, and its output should become pattern lines.
+* **Medium confidence, opinion.** Rows and rounds share the same position. A per project "Rows" label can come later if flat work needs it.
+
+### Session C1 · Pattern parser
+
+Touch a new `src/pattern.ts`, `tests/pattern.test.mjs`, and `tests/pattern.json`. Pure functions only, with no UI or storage. Estimate 9,000 context tokens. Return parsed rounds with groups and totals, or errors with line numbers. Test the format examples, ranges, totals that do not match, unknown stitches, nesting, overlapping rounds, notes, `in MR`, and a size limit on input.
+
+### Session C2 · Data model and migration
+
+Touch `src/counter.ts`, `src/storage.ts`, `src/backup.ts`, and tests. Estimate 12,000 context tokens. Move the counter state to version 2 with `settings.pattern` holding the parsed rounds and the source text. Add `checkGroup`, take the target from the pattern, and auto advance pattern rounds. Upgrade IndexedDB to schema 3 inside the upgrade transaction, migrating guides and round targets. Export backup version 2 and keep importing version 1. Verify that the existing project keeps its position and Undo, one Undo after the last group returns to the start of that group, a pattern edit never moves the position, overage shows when the count exceeds a new total, and an aborted upgrade leaves version 2 data intact.
+
+### Session C3 · Setup paste
+
+Touch `src/screens/Setup.tsx` and related tests. Estimate 10,000 context tokens. Replace the per round rows with one pattern text area, a parsed preview (round, groups, total), and the error list. Keep the name, default target, auto advance, and notes. Save everything in one transaction.
+
+### Session C4 · Counter checklist
+
+Touch `src/screens/Counter.tsx` and styles. Estimate 10,000 context tokens. Show the current round's line and its groups as large check targets, with done groups marked and only the current group enabled. Keep Add stitch, the batch control, Undo, Next round, and Reset round. Verify `R7` end to end, including reload offline and rapid taps. Keep the existing palette.
+
+### Session C5 · Rounds list and resume
+
+Touch a new `src/screens/Rounds.tsx`, `src/main.tsx`, and `src/storage.ts`. Estimate 10,000 context tokens. List every pattern round marked done, current, or upcoming, scrolled to the current round, with the current round linking to Counter. Save the last opened project and page as preferences, and reopen them at launch and when returning to a project.
+
+* **High confidence, fact from `src/main.tsx`.** Launch always opens the first active project, not the last one used. Changing pages also clears the completion cue. Position is saved per project, so the round and count should already be correct.
+* **Open question.** The user's note on what "getting lost" meant was left blank. Confirm it before C5 so the fix matches what happened.
+
+### Session C6 · Review and field trial
+
+Use the strongest model to review C1 to C5, then try a real amigurumi pattern on iPhone. Trying it while crocheting is faster by hand.
+
+### Results
+
+All 19 tests, TypeScript checking, and the production build passed. Actual context growth was unavailable. The next session is F1.

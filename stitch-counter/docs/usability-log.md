@@ -52,3 +52,9 @@ At `744265a`, all 17 tests, TypeScript checking, and the production build passed
 * **Medium confidence, inference.** A repeat checkoff marks a pattern step, while a batch tap marks a fixed number of stitches. Both can reduce taps, and the shaping example shows why the decrease is a natural checkpoint.
 
 Observations about losing place, noticing completion, using Undo, and navigating between screens remain pending.
+
+## Field test · December 11, 2026
+
+* **High confidence, fact.** Regular Safari loaded an old build while a private window showed the latest one. Session F1 plans the fix.
+* The user asked for a round checklist for amigurumi, with groups to check off, automatic round completion, and a list of rounds. Sessions C1 to C5 plan it.
+* The user reported getting lost when switching projects. The details are pending.

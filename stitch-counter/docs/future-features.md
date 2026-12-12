@@ -9,4 +9,8 @@
 * **Crafting tools.** Add a yarn substitution calculator, hook size converter, gauge adjuster, and stitch abbreviation glossary.
 * **Pattern tracking.** Track repeats, increases, and decreases, and support per round pattern instructions.
 
+* **Photo to instructions.** Turn a photo of a pattern into pattern lines. This needs a backend and an API key, so it is out of scope while the app runs entirely on device.
+* **Voice commands.** Count or check off groups by voice. Revisit with the Phase 2 Watch work.
+* **Recurring row actions.** Named reminders that repeat every few rows, moved from section 1 of the shaping plan.
+
 Use stable project and counter IDs and versioned data to leave room for these ideas. Build the fields and UI when the corresponding feature is approved. Add ideas from usability sessions here unless the user explicitly adds them to the MVP.
