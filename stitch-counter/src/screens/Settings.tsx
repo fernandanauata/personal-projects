@@ -1,6 +1,7 @@
 import type { Preferences } from '../backup.ts';
 import { inactive } from '../inactive.ts';
 
+declare const __VERSION__: string;
 declare const __BUILD_ID__: string;
 
 interface Props {
@@ -31,7 +32,7 @@ export function Settings({ preferences, busy, setPreference, exportBackup, impor
           if (file && !busy) importBackup(file);
         }} /></label>
       </section>
-      <p class="build">Build {__BUILD_ID__}</p>
+      <p class="build">{__VERSION__} · {__BUILD_ID__}</p>
     </div>
   </>;
 }

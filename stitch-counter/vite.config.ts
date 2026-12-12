@@ -11,11 +11,15 @@ function buildId() {
   }
 }
 
+// The label shows major and minor only. The handoff holds the bump rule.
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+const versionLabel = `v${version.split('.').slice(0, 2).join('.')}`;
+
 const jsx = { runtime: 'automatic', importSource: 'preact' } as const;
 
 export default defineConfig({
   base: '/personal-projects/stitch-counter/',
-  define: { __BUILD_ID__: JSON.stringify(buildId()) },
+  define: { __VERSION__: JSON.stringify(versionLabel), __BUILD_ID__: JSON.stringify(buildId()) },
   oxc: { jsx },
   optimizeDeps: {
     rolldownOptions: { transform: { jsx } },

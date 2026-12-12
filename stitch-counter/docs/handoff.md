@@ -181,6 +181,10 @@ All 19 tests, TypeScript checking, and the production build passed. At the Pages
 
 The user prioritized a saved row counter with recurring actions and a calculator for evenly spaced increases and decreases. The [implementation plan](row%2Dcounting%2Dand%2Dshaping.md) covers the row counter, calculator, and saved shaping instructions. All 19 existing tests, TypeScript checking, and the production build passed. Actual context growth was unavailable. Next session implements the row counter and recurring actions.
 
+## Version label
+
+Settings shows the version and short commit hash, such as "v1.4 · dbd7cd6". The version lives in `package.json`, and the label shows its major and minor numbers. Bump the minor version for each batch the user reviews. Bump the major version at each phase and reset the minor version to 0. The current build is v1.4, in Phase 1.
+
 ## Field test plan
 
 Planned December 11, 2026 from field test findings. No app code changed.
