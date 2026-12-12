@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { announce, mountAnnouncer } from './announcer.ts';
 import { validateBackup } from './backup.ts';
 import type { Backup, Preferences, Project } from './backup.ts';
 import { Counter } from './screens/Counter.tsx';
@@ -12,34 +13,46 @@ import { watchForUpdates } from './update.ts';
 type Page = 'Projects' | 'Counter' | 'Setup' | 'Settings';
 type Banner = 'update' | 'stale' | null;
 
+const bannerText = { update: 'Update ready.', stale: 'A newer version is open. Reload to continue.' };
+
 let banner: Banner = null;
 const bannerListeners = new Set<(next: Banner) => void>();
 
 function showBanner(next: Exclude<Banner, null>) {
   // A closed database outranks an update notice: both need a reload, but saving no longer works.
-  if (banner === 'stale') return;
+  if (banner === 'stale' || banner === next) return;
   banner = next;
+  announce(bannerText[next]);
   bannerListeners.forEach((listener) => listener(next));
-}
-
-let reloading = false;
-async function reloadWhenSaved() {
-  if (reloading) return;
-  reloading = true;
-  await whenWritesSettle();
-  location.reload();
 }
 
 function UpdateBanner() {
   const [current, setCurrent] = useState(banner);
+  const [pending, setPending] = useState(false);
+  const reloading = useRef(false);
   useEffect(() => {
     bannerListeners.add(setCurrent);
     return () => void bannerListeners.delete(setCurrent);
   }, []);
   if (!current) return null;
-  return <p role="status" class="update">
-    {current === 'update' ? 'Update ready.' : 'A newer version is open. Reload to continue.'}
-    <button class="primary" onClick={() => void reloadWhenSaved()}>Reload</button>
+
+  async function reload() {
+    if (reloading.current) return;
+    reloading.current = true;
+    setPending(true);
+    announce('Reloading');
+    await whenWritesSettle();
+    location.reload();
+    // Still here if the browser's unsaved changes prompt was cancelled, so allow another try.
+    window.setTimeout(() => {
+      reloading.current = false;
+      setPending(false);
+    }, 1000);
+  }
+
+  return <p class="update">
+    {bannerText[current]}
+    <button class="primary" aria-disabled={pending} onClick={() => void reload()}>{pending ? 'Reloading' : 'Reload'}</button>
   </p>;
 }
 
@@ -59,6 +72,12 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
 
   // Setup reports unsaved edits here so leaving the screen can ask first.
   const setupDirty = useRef(false);
+
+  /** Shows a message on the page and speaks it. */
+  function say(message: string) {
+    setNotice(message);
+    announce(message);
+  }
 
   function navigate(next: Page) {
     if (next !== page && setupDirty.current && !window.confirm('Leave Setup? Your unsaved changes will be lost.')) return;
@@ -85,6 +104,17 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     } catch {
       setError('Could not save the change. The last saved data is shown.');
     }
+  }
+
+  /** Runs a project list action and speaks its result. Resolves to whether it was saved. */
+  async function act(id: string, action: Parameters<typeof saveProjectAction>[2], message: string) {
+    const saved = Boolean(await save(id, action));
+    if (saved) announce(message);
+    return saved;
+  }
+
+  function nameOf(id: string) {
+    return projects.find(({ counterId }) => counterId === id)?.name ?? 'project';
   }
 
   function open(id: string) {
@@ -128,6 +158,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      say(`Backup downloaded as ${link.download}`);
     } catch {
       setError('Could not export the backup.');
     }
@@ -146,13 +177,15 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
         return;
       }
       if (!window.confirm(`Replace all saved projects and settings with this backup containing ${backup.projects.length} projects?`)) return;
+      say('Importing backup');
       await replaceBackup(db, backup);
       setProjects(backup.projects);
       setPreferences(backup.preferences);
       select(backup.projects.find(({ archived }) => !archived)?.counterId);
       setCue(undefined);
-      setNotice('Backup restored.');
+      say('Backup restored.');
     } catch {
+      setNotice('');
       setError('Could not restore the backup. The last saved data is shown.');
     } finally {
       setBusy(false);
@@ -169,12 +202,12 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
       )}
     </nav>
     {error && <p role="alert">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p>{notice}</p>}
     {page === 'Projects' && <Projects projects={projects} open={open} create={create}
-      rename={(id, name) => void save(id, { type: 'rename', name })}
-      duplicate={(id) => void save(id, { type: 'duplicate' })}
-      archive={(id, archived) => void save(id, { type: 'archive', archived })}
-      remove={(id) => void save(id, { type: 'delete' })} />}
+      rename={(id, name) => void act(id, { type: 'rename', name }, `Renamed to ${name.trim()}`)}
+      duplicate={(id) => void act(id, { type: 'duplicate' }, `Duplicated ${nameOf(id)}`)}
+      archive={(id, archived) => act(id, { type: 'archive', archived }, `${archived ? 'Archived' : 'Restored'} ${nameOf(id)}`)}
+      remove={(id) => act(id, { type: 'delete' }, `Deleted ${nameOf(id)}`)} />}
     {page === 'Counter' && project && <Counter key={project.counterId} project={project}
       completedRound={cue && cue.id === project.counterId ? cue.round : null}
       tick={tick} {...preferences} save={async (action) => {
@@ -184,8 +217,10 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
         if (action.type === 'add' || action.type === 'addBatch' || action.type === 'checkGroup') setTick((value) => value + 1);
         return true;
       }} />}
-    {page === 'Setup' && project && <Setup key={project.counterId} project={project} onDirtyChange={(dirty) => { setupDirty.current = dirty; }} save={async (name, notes, settings) => {
-      if (await save(project.counterId, { type: 'setup', name, notes, settings })) setNotice('Setup saved.');
+    {page === 'Setup' && project && <Setup key={project.counterId} project={project} onDirtyChange={(dirty) => { setupDirty.current = dirty; }} onEdit={() => setNotice('')} save={async (name, notes, settings) => {
+      say('Saving setup');
+      if (await save(project.counterId, { type: 'setup', name, notes, settings })) say('Setup saved.');
+      else setNotice('');
     }} />}
     {page === 'Settings' && <Settings preferences={preferences} busy={busy}
       setPreference={(key, value) => void changePreference(key, value)}
@@ -194,6 +229,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
 }
 
 const app = document.getElementById('app')!;
+mountAnnouncer();
 render(<p role="status">Loading counter…</p>, app);
 
 async function start() {

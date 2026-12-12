@@ -9,10 +9,12 @@ interface Props {
   project: Project;
   /** Called whenever the form starts or stops differing from the saved project. */
   onDirtyChange: (dirty: boolean) => void;
+  /** Called on every edit, so an earlier save message can be cleared. */
+  onEdit: () => void;
   save: (name: string, notes: string, settings: CounterSettings) => Promise<void>;
 }
 
-export function Setup({ project, onDirtyChange, save }: Props) {
+export function Setup({ project, onDirtyChange, onEdit, save }: Props) {
   const [name, setName] = useState(project.name);
   const [notes, setNotes] = useState(project.notes);
   const [defaultTarget, setDefaultTarget] = useState(String(project.settings.defaultTarget));
@@ -65,7 +67,7 @@ export function Setup({ project, onDirtyChange, save }: Props) {
 
   return <>
     <h1>Setup</h1>
-    <form class="stack" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <form class="stack" onInput={onEdit} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label>Project name<input required value={name} onInput={(event) => setName(event.currentTarget.value)} /></label>
       <label>Default stitch target<input type="number" min="1" required value={defaultTarget}
         onInput={(event) => setDefaultTarget(event.currentTarget.value)} /></label>

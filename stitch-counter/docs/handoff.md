@@ -389,13 +389,27 @@ Source: `ACCESSIBILITY_REVIEW.md` (finding IDs such as A5 refer to it). Each bat
 
 Checked in a browser: a forced write failure kept the form, the values and focus, and a retry created the project. A clean Setup left without asking. A dirty one asked, Cancel stayed, OK left and discarded, and saving cleared the warning. Not exercised: clicking Cancel or Create twice during a slow save, because a forced failure resolves too fast. The guard is two lines in `src/screens/Projects.tsx`. 82 tests, TypeScript checking and the build passed. The app has no UI test harness, so these checks were manual.
 
-**Batch 2 · Shared announcer. Next.** Add one persistent polite live region, mounted once at app start in `src/main.tsx` and always present, plus an `announce(message)` helper. Do not create live regions on demand, since the review found that text inserted with the region is often not spoken (A1). Use it for:
+**Batch 2 · Shared announcer. Done. Built and accepted December 12, 2026.** Add one persistent polite live region, mounted once at app start in `src/main.tsx` and always present, plus an `announce(message)` helper. Do not create live regions on demand, since the review found that text inserted with the region is often not spoken (A1). Use it for:
 
 * Setup save: "Saving setup" then "Setup saved". Clear the "Setup saved." notice on the next edit, since it currently stays after more changes (A4).
 * Import (working, done, failure) and export ("Backup downloaded as crochet-counter-backup.json", or the failure).
 * The update banner appearing, and a pending state for its Reload button.
 * Delete and archive (and ideally duplicate and rename), such as "Deleted Squig body".
-* The create project failure from batch 1, announced through the same announcer, as well as shown inline.
+* After Delete or Archive, move focus to the next project in the same list, or to the list heading if that list is empty (A10). After deleting the last item of a longer list, focus goes to the one before it. Decided December 12, 2026.
+* The create project failure keeps only its inline `role="alert"`, which already announces it. Verify with VoiceOver that the alert is spoken.
+* Test the batch 1 double click guard on Create and Cancel with a temporary delay or a unit test.
+
+**Batch 2 result.** `src/announcer.ts` mounts one visually hidden live region at start and speaks the latest message. Setup, import, export, the update banner and project actions use it. The visible notice and banner no longer carry their own `role="status"`, so nothing is spoken twice. Archive, Restore and Delete move focus to a neighbouring project heading, or to the Projects heading when the list empties. After deleting the last item of a longer list, focus goes to the one before it. Restore is included because it removes the focused button the same way. Import and export failures stay as `role="alert"` only, for the same reason as the create failure. A cancelled unsaved changes prompt used to leave Reload dead, and it now works again after one second. Setup Save still uses `disabled` while saving.
+
+Checked in a browser with scripted clicks: with a temporary 3 second delay (removed), repeat clicks on Create and a click on Cancel left the form open, kept focus on Create and made one project. Focus and spoken text matched for rename, duplicate, archive, restore and delete. Setup save, export, import, a bad import and the newer version banner behaved as described. All 83 tests (1 new for the announcer), TypeScript checking and the build passed. Actual context growth was unavailable. Not checked: any screen reader, the "Update ready" banner, the Reload pending state and the cancelled prompt recovery.
+
+**VoiceOver checks, by hand.**
+
+1. Force a create failure and confirm the alert is spoken.
+2. Delete and archive: confirm both the new focus and "Deleted" or "Archived" are heard, and neither cuts off the other. If the focus move cuts off the announcement, delay the announcement by about 200 ms.
+3. Save Setup, export and import: confirm each done message is spoken once.
+
+**After the next GitHub Pages deploy, by hand.** Test the "Update ready" banner and the Reload button's "Reloading" state.
 
 **Batch 3 · Pattern errors. After batch 2.** In `src/screens/Setup.tsx` and the `pattern.ts` messages:
 
@@ -407,14 +421,16 @@ Checked in a browser: a forced write failure kept the form, the values and focus
 
 **On hold.**
 
-* **Count announcements (A6).** The user decides what should be spoken. Open: whether the live count should include the round, whether checking a group announces "Group 3 of 6 done", and whether every tap speaks or only changes of round.
+* **Count announcements (A6).** Approved with changes on December 12, 2026. Build after the user's VoiceOver checks.
+  * The count stays visible but stops being a live region, so taps are silent.
+  * A round change from completion or Next round speaks "Round 29" through the announcer. Completion speaks "Round 28 complete. Round 29" once, and the visible cue stops being its own live region.
+  * An Undo that crosses a round speaks "Back to round 28".
+  * A "Read current count" button beside Undo speaks "Round 28, 7 of 60 stitches". On a checklist round it speaks groups instead, such as "Round 5, 3 of 6 groups".
+  * Checking a group, batch adds and Reset round stay silent unless the round changes.
+  * **Held for the user's decision.** Whether a round change also speaks the next round's instruction, such as "Round 29: 30 sc". Do not build it without approval.
 * **Checklist focus (A5).** The user tests it in a browser first. The suspicion is that the pressed group becomes `disabled`, so focus is lost. Likely fixes are `aria-disabled`, or moving focus to the next group. Do not change it until the user reports what happens.
 * **Playwright and axe.** Not installed. The user runs axe DevTools by hand and may paste results.
 
-**Not scheduled.** A7 (errors shown at the top of the page, far from the control), A10 focus after Delete and Archive (batch 2 only announces them), A11 per screen titles and focus, A12 button names per project, A13 Reload button on the load failure, A14 persistent format hint for pattern lines, A15 to A17 and A19 contrast, current screen cue and nav reflow, A18 checkbox role hint, A20 nav landmark. Ask which to take next.
+**Not scheduled.** A7 (errors shown at the top of the page, far from the control), A11 per screen titles and focus, A12 button names per project, A13 Reload button on the load failure, A14 persistent format hint for pattern lines, A15 to A17 and A19 contrast, current screen cue and nav reflow, A18 checkbox role hint, A20 nav landmark. Ask which to take next.
 
-**Open questions for the user.**
-
-* What should be spoken for counts (see On hold)?
-* After batch 2, should delete and archive also move focus, for example to the next project or the heading?
-* Should Setup keep a draft instead of only warning on leave?
+**Decided December 12, 2026.** Setup keeps the leave warning only. No draft will be built.

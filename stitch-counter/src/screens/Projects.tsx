@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Project } from '../backup.ts';
 import { getProgress, isPositiveInteger } from '../counter.ts';
 
@@ -9,8 +9,9 @@ interface Props {
   create: (name: string, startingRound: number) => Promise<string | null>;
   rename: (id: string, name: string) => void;
   duplicate: (id: string) => void;
-  archive: (id: string, archived: boolean) => void;
-  remove: (id: string) => void;
+  /** Resolves to whether the change was saved. */
+  archive: (id: string, archived: boolean) => Promise<boolean>;
+  remove: (id: string) => Promise<boolean>;
 }
 
 export function Projects({ projects, open, create, rename, duplicate, archive, remove }: Props) {
@@ -20,11 +21,31 @@ export function Projects({ projects, open, create, rename, duplicate, archive, r
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
+  // Archive, Restore and Delete take the focused button away, so focus moves to a neighbour.
+  const headings = useRef(new Map<string, HTMLHeadingElement>());
+  const title = useRef<HTMLHeadingElement>(null);
+  const [focusNext, setFocusNext] = useState<{ id?: string }>();
+  useEffect(() => {
+    if (!focusNext) return;
+    // An emptied list falls back to the Projects heading, since the Archived heading goes with it.
+    (headings.current.get(focusNext.id ?? '') ?? title.current)?.focus();
+  }, [focusNext]);
+
+  async function removeFromList(project: Project, change: () => Promise<boolean>) {
+    const ids = projects.filter(({ archived }) => archived === project.archived).map(({ counterId }) => counterId);
+    const index = ids.indexOf(project.counterId);
+    const id = ids[index + 1] ?? ids[index - 1];
+    if (await change()) setFocusNext({ id });
+  }
+
   function list(archived: boolean) {
     return projects.filter((project) => project.archived === archived).map((project) => {
       const id = project.counterId;
       return <article key={id}>
-        <h2>{project.name}</h2>
+        <h2 tabIndex={-1} ref={(element) => {
+          if (element) headings.current.set(id, element);
+          else headings.current.delete(id);
+        }}>{project.name}</h2>
         <p>Round {project.position.round} · {project.position.count} of {getProgress(project).target} stitches</p>
         <div class="actions">
           {!archived && <button onClick={() => open(id)}>Open counter</button>}
@@ -33,9 +54,9 @@ export function Projects({ projects, open, create, rename, duplicate, archive, r
             if (name?.trim()) rename(id, name);
           }}>Rename</button>
           <button onClick={() => duplicate(id)}>Duplicate</button>
-          <button onClick={() => archive(id, !archived)}>{archived ? 'Restore' : 'Archive'}</button>
+          <button onClick={() => void removeFromList(project, () => archive(id, !archived))}>{archived ? 'Restore' : 'Archive'}</button>
           <button onClick={() => {
-            if (window.confirm(`Delete “${project.name}” and its count history? This is permanent.`)) remove(id);
+            if (window.confirm(`Delete “${project.name}” and its count history? This is permanent.`)) void removeFromList(project, () => remove(id));
           }}>Delete</button>
         </div>
       </article>;
@@ -45,7 +66,7 @@ export function Projects({ projects, open, create, rename, duplicate, archive, r
   const active = list(false);
   const archived = list(true);
   return <>
-    <h1>Projects</h1>
+    <h1 tabIndex={-1} ref={title}>Projects</h1>
     {creating ? <form class="stack" onSubmit={(event) => {
       event.preventDefault();
       if (pending) return;
