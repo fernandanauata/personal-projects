@@ -10,3 +10,6 @@ npm-debug.log*
 .vscode/
 .idea/
 *.local
+
+# Paid patterns, never commit (public repo)
+stitch-counter/pattern-samples/

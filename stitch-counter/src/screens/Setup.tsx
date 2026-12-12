@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { announce } from '../announcer.ts';
 import type { Project } from '../backup.ts';
 import { isPositiveInteger } from '../counter.ts';
 import type { CounterSettings } from '../counter.ts';
@@ -9,12 +10,14 @@ interface Props {
   project: Project;
   /** Called whenever the form starts or stops differing from the saved project. */
   onDirtyChange: (dirty: boolean) => void;
-  /** Called on every edit, so an earlier save message can be cleared. */
-  onEdit: () => void;
-  save: (name: string, notes: string, settings: CounterSettings) => Promise<void>;
+  /** Resolves to whether the setup was saved. */
+  save: (name: string, notes: string, settings: CounterSettings) => Promise<boolean>;
 }
 
-export function Setup({ project, onDirtyChange, onEdit, save }: Props) {
+/** A save faster than this never shows "Saving…", so the button does not flicker. */
+const slowSaveDelay = 500;
+
+export function Setup({ project, onDirtyChange, save }: Props) {
   const [name, setName] = useState(project.name);
   const [notes, setNotes] = useState(project.notes);
   const [defaultTarget, setDefaultTarget] = useState(String(project.settings.defaultTarget));
@@ -24,7 +27,12 @@ export function Setup({ project, onDirtyChange, onEdit, save }: Props) {
   // Parsing is cheap (input is capped at 20,000 characters), so check on every edit.
   const parsed = useMemo(() => parsePattern(source), [source]);
   const rows = useMemo(() => previewRows(parsed.rounds), [parsed]);
-  const [saving, setSaving] = useState(false);
+  // The ref blocks a second submit at once. The state only turns on for a slow save.
+  const saving = useRef(false);
+  const [slow, setSlow] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const failure = useRef<HTMLParagraphElement>(null);
 
   // Compare with what saving would store: a trimmed name, and no source when no round parses.
   const dirty = name.trim() !== project.name
@@ -42,8 +50,21 @@ export function Setup({ project, onDirtyChange, onEdit, save }: Props) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   useEffect(() => () => onDirtyChange(false), []);
+  // The button is at the end of a long form, so make sure the error under it is on screen.
+  useEffect(() => {
+    if (failed) failure.current?.scrollIntoView({ block: 'nearest' });
+  }, [failed]);
+
+  const done = saved && !dirty;
+
+  function edited() {
+    setSaved(false);
+    setFailed(false);
+  }
 
   async function submit() {
+    if (saving.current || done) return;
+    setFailed(false);
     if (!name.trim() || !isPositiveInteger(Number(defaultTarget))) {
       setError('Enter a project name and a positive whole number for the default target.');
       return;
@@ -53,21 +74,26 @@ export function Setup({ project, onDirtyChange, onEdit, save }: Props) {
       return;
     }
     setError('');
-    setSaving(true);
-    try {
-      await save(name, notes, {
-        defaultTarget: Number(defaultTarget),
-        autoAdvance,
-        pattern: parsed.rounds.length ? { source, rounds: parsed.rounds } : null,
-      });
-    } finally {
-      setSaving(false);
-    }
+    saving.current = true;
+    const timer = window.setTimeout(() => {
+      setSlow(true);
+      announce('Saving setup');
+    }, slowSaveDelay);
+    const ok = await save(name, notes, {
+      defaultTarget: Number(defaultTarget),
+      autoAdvance,
+      pattern: parsed.rounds.length ? { source, rounds: parsed.rounds } : null,
+    });
+    window.clearTimeout(timer);
+    saving.current = false;
+    setSlow(false);
+    setSaved(ok);
+    setFailed(!ok);
   }
 
   return <>
     <h1>Setup</h1>
-    <form class="stack" onInput={onEdit} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <form class="stack" onInput={edited} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label>Project name<input required value={name} onInput={(event) => setName(event.currentTarget.value)} /></label>
       <label>Default stitch target<input type="number" min="1" required value={defaultTarget}
         onInput={(event) => setDefaultTarget(event.currentTarget.value)} /></label>
@@ -96,7 +122,11 @@ export function Setup({ project, onDirtyChange, onEdit, save }: Props) {
       <label>Notes <span class="muted">(optional)</span><textarea rows={4} value={notes}
         onInput={(event) => setNotes(event.currentTarget.value)} /></label>
       {error && <p role="alert">{error}</p>}
-      <button class="primary" disabled={saving}>Save setup</button>
+      {/* aria-disabled, not disabled, so focus stays on the button. submit ignores the click. */}
+      <button class="primary" aria-disabled={slow || done}>
+        {slow ? 'Saving…' : dirty ? 'Save changes' : done ? <>Saved <span aria-hidden="true">✓</span></> : 'Save setup'}
+      </button>
+      {failed && <p role="alert" ref={failure}>Couldn't save. Your changes are still here.</p>}
     </form>
   </>;
 }

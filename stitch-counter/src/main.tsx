@@ -106,10 +106,11 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     }
   }
 
-  /** Runs a project list action and speaks its result. Resolves to whether it was saved. */
+  /** Runs a project list action, then shows and speaks its result. Resolves to whether it was saved. */
   async function act(id: string, action: Parameters<typeof saveProjectAction>[2], message: string) {
+    setNotice('');
     const saved = Boolean(await save(id, action));
-    if (saved) announce(message);
+    if (saved) say(message);
     return saved;
   }
 
@@ -202,7 +203,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
       )}
     </nav>
     {error && <p role="alert">{error}</p>}
-    {notice && <p>{notice}</p>}
+    {notice && <p class="notice">{notice}</p>}
     {page === 'Projects' && <Projects projects={projects} open={open} create={create}
       rename={(id, name) => void act(id, { type: 'rename', name }, `Renamed to ${name.trim()}`)}
       duplicate={(id) => void act(id, { type: 'duplicate' }, `Duplicated ${nameOf(id)}`)}
@@ -217,10 +218,17 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
         if (action.type === 'add' || action.type === 'addBatch' || action.type === 'checkGroup') setTick((value) => value + 1);
         return true;
       }} />}
-    {page === 'Setup' && project && <Setup key={project.counterId} project={project} onDirtyChange={(dirty) => { setupDirty.current = dirty; }} onEdit={() => setNotice('')} save={async (name, notes, settings) => {
-      say('Saving setup');
-      if (await save(project.counterId, { type: 'setup', name, notes, settings })) say('Setup saved.');
-      else setNotice('');
+    {page === 'Setup' && project && <Setup key={project.counterId} project={project} onDirtyChange={(dirty) => { setupDirty.current = dirty; }} save={async (name, notes, settings) => {
+      // Setup shows its own failure under the Save button, so this skips the page level error.
+      setError('');
+      try {
+        const result = await saveProjectAction(db, project.counterId, { type: 'setup', name, notes, settings });
+        apply(result.project);
+        announce(`Setup saved for ${result.project.name}`);
+        return true;
+      } catch {
+        return false;
+      }
     }} />}
     {page === 'Settings' && <Settings preferences={preferences} busy={busy}
       setPreference={(key, value) => void changePreference(key, value)}

@@ -427,10 +427,34 @@ Checked in a browser with scripted clicks: with a temporary 3 second delay (remo
   * An Undo that crosses a round speaks "Back to round 28".
   * A "Read current count" button beside Undo speaks "Round 28, 7 of 60 stitches". On a checklist round it speaks groups instead, such as "Round 5, 3 of 6 groups".
   * Checking a group, batch adds and Reset round stay silent unless the round changes.
+  * Added December 12, 2026: when the last pattern round finishes, speak "Pattern complete" instead of announcing a next round. With multi part patterns (future) this becomes "Part complete" for one part and "Pattern complete" for the whole pattern.
+  * **Open question for the user.** Should finishing the pattern also get a visual celebration moment, and what would it look like? Any animation must respect `prefers-reduced-motion`. Do not build it without a decision.
   * **Held for the user's decision.** Whether a round change also speaks the next round's instruction, such as "Round 29: 30 sc". Do not build it without approval.
 * **Checklist focus (A5).** The user tests it in a browser first. The suspicion is that the pressed group becomes `disabled`, so focus is lost. Likely fixes are `aria-disabled`, or moving focus to the next group. Do not change it until the user reports what happens.
 * **Playwright and axe.** Not installed. The user runs axe DevTools by hand and may paste results.
 
-**Not scheduled.** A7 (errors shown at the top of the page, far from the control), A11 per screen titles and focus, A12 button names per project, A13 Reload button on the load failure, A14 persistent format hint for pattern lines, A15 to A17 and A19 contrast, current screen cue and nav reflow, A18 checkbox role hint, A20 nav landmark. Ask which to take next.
+**Batch 4 · Saving and failed states while counting (A7). After batch 3.** Scheduled December 12, 2026.
+
+* Show saving and failed states on the Add stitch, group checkbox and batch buttons.
+* Show each error inline, next to the control that failed, not at the top of the page, and announce it.
+* Setup Save already does both (see Feedback changes).
+* The other half of A7, import and export errors on Settings, stays at the top of the page and is not scheduled.
+
+**Not scheduled.** A11 per screen titles and focus, A12 button names per project, A13 Reload button on the load failure, A14 persistent format hint for pattern lines, A15 to A17 and A19 contrast, current screen cue and nav reflow, A18 checkbox role hint, A20 nav landmark. Ask which to take next.
 
 **Decided December 12, 2026.** Setup keeps the leave warning only. No draft will be built.
+
+### Feedback changes
+
+Built December 12, 2026 from the user's feedback after batch 2. Committed, not pushed.
+
+* **Ignore rule.** The repo root `.gitignore` now ignores `stitch-counter/pattern-samples/`. `git status --ignored` lists all five files as ignored, and none was ever tracked.
+* **Project actions.** Rename, duplicate, archive, restore and delete now show the spoken text in the on page message below the nav. The message stays pinned to the top of the screen when the list is scrolled, and clears on a screen change.
+* **Where "Setup saved." was.** At the top of the page, between the nav and the Setup heading, so usually out of view from the Save button. It is removed.
+* **Setup Save button.** It reads "Save changes" with unsaved edits, "Saving…" only after 500 ms, and "Saved ✓" with `aria-disabled` until the next edit. An untouched form still reads "Save setup". A failure shows "Couldn't save. Your changes are still here." under the button as an alert. The announcer says "Setup saved for [project name]", and "Saving setup" only for a slow save.
+
+All 83 tests, TypeScript checking and the production build passed. A browser pane run checked the button states with a held write and a forced write failure, the five project messages, and the pinned message and inline error at phone width. Not checked: any screen reader or a real iPhone. Actual context growth was unavailable. The next step is the user's review, then batch 3.
+
+## Future feature: pattern import
+
+Importing written patterns, and later charts, as a reviewed list of parts and rounds. Scope, pipeline and data model are in [the pattern samples README](../pattern%2Dsamples/README.md). Nothing is built. The `pattern-samples/` folder is ignored by git because it reproduces a paid pattern and the repo is public, so that link works only in a local checkout that has the folder. Never commit it or copy its pattern text into the repo.
