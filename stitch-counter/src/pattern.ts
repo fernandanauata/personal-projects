@@ -352,7 +352,7 @@ function parseLine(source: string, line: number, claimed: Map<number, number>): 
   return rounds;
 }
 
-/** Parse pasted pattern text. One round or range per line; blank lines are skipped. */
+/** Parse pasted pattern text. One round or range per line; blank, code fence and # lines are skipped. */
 export function parsePattern(input: string): PatternResult {
   if (input.length > MAX_INPUT_CHARS) {
     return {
@@ -373,7 +373,8 @@ export function parsePattern(input: string): PatternResult {
 
   input.split(/\r\n|\r|\n/).forEach((raw, index) => {
     const source = raw.trim();
-    if (!source) return;
+    // Blank lines, markdown code fences and # headings are skipped. Line numbers still count them.
+    if (!source || source.startsWith('```') || source.startsWith('#')) return;
     const line = index + 1;
     try {
       const parsed = parseLine(source, line, claimed);

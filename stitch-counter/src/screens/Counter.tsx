@@ -19,10 +19,17 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
   useEffect(() => () => {
     if (audio.current) void audio.current.close().catch(() => {});
   }, []);
+  const list = useRef<HTMLOListElement>(null);
   const { round, count } = project.position;
   const { target, remaining, overage, patternRound, currentGroup, patternComplete } = getProgress(project);
 
   const boxes = patternRound?.checkboxes ?? [];
+  // Keep the current group visible inside the list without moving the page.
+  useEffect(() => {
+    const box = list.current;
+    const current = box?.querySelector<HTMLElement>('[data-current]');
+    if (box && current) box.scrollTop = current.offsetTop - box.offsetTop - box.clientHeight / 2 + current.offsetHeight / 2;
+  }, [round, currentGroup]);
   const countingDone = remaining === 0;
 
   async function add(action: CounterAction) {
@@ -52,15 +59,36 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
     <output>{count} of {target} stitches</output>
     <p>{remaining} remaining{overage > 0 && `, ${overage} over target`}</p>
     {patternRound && <p style={{ overflowWrap: 'anywhere' }}>{patternRound.source}</p>}
-    {boxes.length > 0 && <p>{currentGroup < 0 ? boxes.length : currentGroup} of {boxes.length} groups done</p>}
+    {boxes.length > 0 && <section aria-label="Round checklist">
+      <p class="muted">{currentGroup < 0 ? boxes.length : currentGroup} of {boxes.length} groups done</p>
+      <ol class="groups" ref={list}>
+        {boxes.map((box, index) => {
+          const done = box.end <= count;
+          const current = index === currentGroup;
+          const start = index > 0 ? boxes[index - 1].end : 0;
+          const detail = [
+            box.repeatCount > 1 ? `${box.repeatNumber} of ${box.repeatCount}` : '',
+            current && count > start ? `${count - start} of ${box.made} st` : `${box.made} st`,
+          ].filter(Boolean).join(', ');
+          return <li key={index}>
+            <button role="checkbox" aria-checked={done} disabled={!current}
+              class={done ? 'done' : current ? 'current' : ''}
+              data-current={current ? 'true' : undefined}
+              onClick={() => void add({ type: 'checkGroup', round, index })}>
+              <span aria-hidden="true">{done ? '\u2713' : ''}</span>
+              <span>{box.label}</span>
+              <small>{detail}</small>
+            </button>
+          </li>;
+        })}
+      </ol>
+    </section>}
     {patternComplete && <p>Pattern complete</p>}
     <p class="cue" role="status">{completedRound !== null && `Round ${completedRound} complete`}</p>
     <button class="add" disabled={count === Number.MAX_SAFE_INTEGER} onClick={() => void add({ type: 'add' })}>
       <span key={tick} class={tick ? 'tap' : ''}>Add stitch</span>
     </button>
     <div class="actions">
-      {boxes.length > 0 && <button disabled={currentGroup < 0}
-        onClick={() => void add({ type: 'checkGroup', round, index: currentGroup })}>Check group</button>}
       <button disabled={countingDone} onClick={() => void add({ type: 'addBatch', round })}>
         {remaining > 0 && remaining < 10 ? `Add remaining ${remaining}` : '+10 stitches'}
       </button>

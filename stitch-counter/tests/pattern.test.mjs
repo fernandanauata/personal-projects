@@ -147,3 +147,22 @@ test('x N after a single stitch reports bad repeats and totals', () => {
   ]);
   assert.deepEqual(parsePattern('R2: hdcinc x6').errors.map((e) => e.message), ['Line 1: unknown stitch hdcinc']);
 });
+
+test('Blank lines, code fences and # lines are skipped, and line numbers still count them', () => {
+  const text = ['# Body', '', '```text', 'R1: 6 sc = 6', '```', '', '## Notes', 'R2: inc x6 = 12', '```'].join('\n');
+  const result = parsePattern(text);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.rounds.map((round) => [round.round, round.line]), [[1, 4], [2, 8]]);
+});
+
+test('A fence with a language tag or indentation is skipped, but a bad round line still errors', () => {
+  const result = parsePattern('  ```text\nR1: 6 sc = 6\n   # comment\nR2: 5 xyz = 5\n```');
+  assert.equal(result.rounds.length, 1);
+  assert.deepEqual(result.errors.map((error) => error.message), ['Line 4: unknown stitch xyz']);
+});
+
+test('A whole markdown section with a fenced pattern pastes without errors', () => {
+  const result = parsePattern('## Body\n\n```text\nR1: 6 sc in MR = 6\nR2 to R3: 6 sc = 6\n```\n');
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.rounds.map((round) => round.round), [1, 2, 3]);
+});

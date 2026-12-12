@@ -80,7 +80,7 @@ export function getProgress({ position, settings }: CounterState) {
     remaining: Math.max(0, target - position.count),
     overage: Math.max(0, position.count - target),
     patternRound,
-    /** The group that Check group would complete, or -1. */
+    /** The group that checking a group would complete, or -1. */
     currentGroup: patternRound ? currentGroupIndex(patternRound, position.count) : -1,
     /** True once the position is past the last round of a saved pattern. */
     patternComplete: lastPatternRound > 0 && position.round > lastPatternRound,

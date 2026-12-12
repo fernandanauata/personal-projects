@@ -29,10 +29,14 @@ export function openCounterStorage(factory: IDBFactory = indexedDB, onVersionCha
         ? db.createObjectStore(storeName, { keyPath: 'counterId' })
         : transaction.objectStore(storeName);
       // Any record that cannot be upgraded aborts the whole upgrade, so the old data stays as it was.
-      const upgrade = (record: unknown) => {
+      const upgrade = (record: unknown): boolean => {
         const project = upgradeProject(record);
-        if (project) counters.put(project);
-        else transaction.abort();
+        if (!project) {
+          transaction.abort();
+          return false;
+        }
+        counters.put(project);
+        return true;
       };
       if (oldVersion === 1) {
         const legacy = counters.get(legacyCounterId);
@@ -44,8 +48,8 @@ export function openCounterStorage(factory: IDBFactory = indexedDB, onVersionCha
         cursor.onsuccess = () => {
           const entry = cursor.result;
           if (!entry) return;
-          upgrade(entry.value);
-          entry.continue();
+          // After an abort the cursor is unusable, so stop instead of calling continue.
+          if (upgrade(entry.value)) entry.continue();
         };
       }
       if (oldVersion < 2) {

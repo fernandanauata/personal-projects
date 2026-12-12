@@ -20,7 +20,8 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>C1 · Pattern parser</td><td>Complete</td><td>9,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C2 · Data model and migration</td><td>Complete, not deployed</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C3 · Setup paste</td><td>Complete, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>C4 to C5 · Round checklist</td><td>Planned</td><td>20,000 context tokens across two sessions</td><td>Pending</td></tr>
+<tr><td>C4 · Counter checklist</td><td>Complete, not deployed, migration gate passed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>C5 · Rounds list and resume</td><td>Planned</td><td>10,000 context tokens</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -283,7 +284,7 @@ Recorded December 11, 2026.
 * **Crest hdc lines.** Fixed in the user's converter prompt, so the source text now reads `R6: 11 hdc, sc = 12`. No parser change.
 * **`ch` and `sl st`.** They stay in notes. There are no zero stitch steps.
 * **One pattern section per project.** Each piece (Body, Legs, Crest) is pasted into its own project. "Parts within a project", including "make N copies" for pieces like Eyes (Make 2) or Claws (Make 6), is now in [future features](future%2Dfeatures.md).
-* **Migration gate.** Before the first push after C4, the schema 3 migration must be tested with the user's real version 1 JSON backup. The user supplies the file then. Do not push or deploy until that passes.
+* **Migration gate.** Replaced December 11, 2026. The user has no real version 1 backup, so the gate is a synthetic one, now passed (see the C4 result). Before the first push, still open the deployed app's own Export backup once and keep the file, since that is the only real copy of the phone data.
 
 ### Session C3 · Setup paste
 
@@ -299,7 +300,7 @@ All 76 tests passed, with 3 new. TypeScript checking and the production build pa
 
 **Decisions on ambiguous points.**
 
-* Paste a section's lines only. A markdown code fence or a heading is an error, by design. Copying from a rendered code block leaves the fences out.
+* Paste a section's lines only. Superseded in the C4 session: `parsePattern` now skips blank lines, lines starting with a code fence and lines starting with `#`, so a whole markdown section pastes as is. Line numbers still count skipped lines.
 * Save stays enabled with errors so the click explains why nothing saved. The live list already shows the errors.
 * The preview lists stitches per round and groups per round, not a running total, to match the checklist in C4.
 * Unsaved edits are lost when leaving Setup, as before. No warning was added.
@@ -307,6 +308,55 @@ All 76 tests passed, with 3 new. TypeScript checking and the production build pa
 ### Session C4 · Counter checklist
 
 Touch `src/screens/Counter.tsx` and styles. Estimate 10,000 context tokens. Show the current round's line and its groups as large check targets, with done groups marked and only the current group enabled. Keep Add stitch, the batch control, Undo, Next round, and Reset round. Verify `R7` end to end, including reload offline and rapid taps. Keep the existing palette.
+
+### Session C4 result
+
+**Parser follow up.** `parsePattern` skips blank lines, lines that start with three backticks and lines that start with `#`, after trimming. Line numbers still count them, and any other bad line still errors. Three new tests cover headings, fences with a language tag, indentation, and a whole markdown section. This closes the `#` comment lines item under C1 Deferred.
+
+**Counter.** The Check group stand in is gone. Counter shows the round's line, "N of M groups done" and a list of large checkboxes, one per group. A done group shows a check mark and strike through, the current group has a heavy outline and is the only enabled one, and later groups are dimmed and disabled. Each row shows its label, "2 of 6" for repeats, and its stitches. The current group shows progress inside it, such as "5 of 7 st". Tapping the current group sends `checkGroup { round, index }`, one Undo step. Done groups cannot be tapped, because unchecking is Undo. The list scrolls inside a box of at most 30 percent of the screen height and keeps the current group centered, so Add stitch stays the biggest target. Add stitch, the batch control, Undo, Next round and Reset round are unchanged. Styles are in `index.html` and use the existing palette. Each row is a button with role checkbox and `aria-checked`.
+
+**Browser run with the user's real pattern.** Dev server at the Pages path, Chromium based browser pane. The file named in the request was a placeholder and there is no .txt in Downloads, so the run used `~/Downloads/Monster-Squig.md`, read in place and not copied into the repo. The whole Body section, with its `## Body` heading and fences, pasted with no errors: 45 rounds from 32 lines, 2223 stitches. Results on Counter:
+
+* R2 `inc x6` showed 6 checkboxes of 2 stitches.
+* R7 `(5 sc, inc) x6` showed 6 checkboxes of 7 stitches. Checking two groups gave 14 of 42, and Undo gave 7 of 42.
+* Mid group, two Add stitch taps showed "2 of 7 st" in group 2 at 9 of 42. Then the batch control moved the count to 19, which left group 3 current at "5 of 7 st". Two more taps reached 21 and group 3 checked itself.
+* R14 to R24 each showed one checkbox, and checking it advanced round by round with the "Round N complete" cue each time.
+* R28 showed 8 groups (7 sc, dec, five of `(8 sc, dec)`, 7 sc) and a total of 60. Checking two groups gave 8 of 60 and Undo gave 7 of 60. After a reload the position and checklist matched.
+* Checking every group of R7 completed the round and moved to R8 at 0. Checking through to the end showed "Pattern complete" at round 46 with the default target.
+* At 375 pixel width the list, current group and Add stitch fit together on one screen.
+
+**Migration gate, passed.** The synthetic version 1 backup is `tests/v1-backup.json`, built from the version 1 schema in git history (the code before C2). It holds no personal data. Project "Squig body": round 25, 31 stitches, default target 24, auto advance off, per round targets for rounds 1 to 13 (multiples of 6), 14 to 24 (78), 25 (72), 26 and 27 (66), 28 (60) and 29 (50), guides on R25 and R26 with 6 repeats and on R28 with 0 repeats, two line notes, and a full 50 step Undo history that crosses the round 24 to 25 boundary. A second project, "Practice square", is archived at round 3, 4 stitches, with no targets. Preferences are sound on and keep awake on. Both routes were run in the browser against a local build and gave the same result:
+
+* **Schema 2 upgrade.** Database seeded at schema 2 as the deployed app stores it, then the app opened. It reached schema 3.
+* **Backup import.** The same data through Settings, Import backup.
+
+Result for both: round 25, 31 of 72 stitches, all 50 history steps kept (first R24 at 60, last R25 at 30), notes kept, preferences kept, the archived project kept with no pattern, and no `roundTargets` or `roundGuides` left. Undo pressed 32 times went back through round 25 to round 24 at 78 of 78. The pattern lines Squig body became:
+
+```text
+R1: 6 st
+R2: 12 st
+... (R3 to R13, then R14 to R24 are each 78 st)
+R25: (12 st) x6 [Work 11 sc, then dec]
+R26: (11 st) x6 [10 sc, dec (marker at back)]
+R27: 66 st
+R28: 60 st [7 sc, dec, (8 sc, dec) x5, 7 sc]
+R29: 50 st
+```
+
+Counter at R25 then showed 6 groups of 12 stitches, with 2 done and the third at "7 of 12 st". A migration test with this file now runs in `npm test` for both routes.
+
+**Failed migration.** In the browser, schema 2 was seeded with one good project and one corrupt one (round 0, negative count, history that is not a list). The app opened, showed "Could not load the saved projects. Reload the page to try again.", and the database was still schema 2 with both records still version 1 and still holding `roundTargets`, with no pattern key written. A reload gave the same state. The abort test in `tests/storage.test.mjs` covers the same case.
+
+**One fix made while testing.** The upgrade cursor called `continue()` after it aborted, which logged an uncaught `TransactionInactiveError`. It now stops after an abort. Data was safe before the fix, and the console is clean after it.
+
+**Decisions on ambiguous points.**
+
+* A guide with 0 repeats, such as R28, becomes one plain `60 st` line with the instruction in the note, so it shows one checkbox. The instruction text is kept for reading but is not parsed into groups. Rewrite it by hand in Setup to get the 8 group version.
+* A round has no pattern line if it had no target in version 1. Round 1 to 13 and 14 to 24 lines are one per round, not ranges, because migration writes `N st` per round.
+* The checklist heading stays a plain count ("2 of 6 groups done") and no running total was added.
+* Group label for `inc x6` reads `(inc)` because the parser stores a single stitch with a repeat as a group.
+
+All 80 tests passed, with 1 new migration test and 3 new parser tests since C3. TypeScript checking and the production build passed. Actual context growth was unavailable. Nothing was deployed or pushed.
 
 ### Session C5 · Rounds list and resume
 
@@ -321,4 +371,4 @@ Use the strongest model to review C1 to C5, then try a real amigurumi pattern on
 
 ### Results
 
-C1, its x N follow up, C2 and C3 are built and committed locally, not pushed. The F1 iPhone check passed. The next step is C4. Pushing waits until C4 is done and the migration gate above passes with the user's real version 1 backup.
+C1, its x N follow up, C2, C3 and C4 are built and committed locally, not pushed. The F1 iPhone check passed. The synthetic migration gate passed. The next step is C5. Before the first push, export a backup from the deployed app on the phone and keep it, then decide whether to push after C5 or now.

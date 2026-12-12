@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import synthetic from './v1-backup.json' with { type: 'json' };
 import { IDBFactory } from 'fake-indexeddb';
 import {
   createProject, databaseName, loadBackup, openCounterStorage, replaceBackup, savePreference, saveProjectAction, whenWritesSettle,
@@ -340,4 +341,42 @@ test('waits for open writes before an update reload and reports a newer database
   });
   assert.equal(stale, true);
   newer.close();
+});
+
+test('the synthetic mid project version one backup migrates by import and by schema upgrade', async () => {
+  const expected = [
+    'R1: 6 st', 'R2: 12 st', 'R3: 18 st', 'R4: 24 st', 'R5: 30 st', 'R6: 36 st', 'R7: 42 st', 'R8: 48 st', 'R9: 54 st',
+    'R10: 60 st', 'R11: 66 st', 'R12: 72 st', 'R13: 78 st', ...Array.from({ length: 11 }, (_, i) => `R${14 + i}: 78 st`),
+    'R25: (12 st) x6 [Work 11 sc, then dec]', 'R26: (11 st) x6 [10 sc, dec (marker at back)]', 'R27: 66 st',
+    'R28: 60 st [7 sc, dec, (8 sc, dec) x5, 7 sc]', 'R29: 50 st',
+  ].join('\n');
+  const check = ({ projects }) => {
+    const body = projects.find((project) => project.projectId === 'p-body');
+    assert.equal(body.version, 2);
+    assert.deepEqual(body.position, { round: 25, count: 31 });
+    assert.deepEqual(body.history, synthetic.projects[0].history);
+    assert.equal(body.history.length, 50);
+    assert.equal(body.notes, synthetic.projects[0].notes);
+    assert.equal(body.settings.pattern.source, expected);
+    assert.equal(body.settings.pattern.rounds.length, 29);
+    const swatch = projects.find((project) => project.projectId === 'p-swatch');
+    assert.equal(swatch.archived, true);
+    assert.equal(swatch.settings.pattern, null);
+    assert.deepEqual(swatch.position, { round: 3, count: 4 });
+  };
+
+  const imported = await openCounterStorage(new IDBFactory());
+  check(await replaceBackup(imported, synthetic));
+  check(await loadBackup(imported));
+  // Undo walks back over the whole saved history, across the round 24 to 25 boundary.
+  let project;
+  for (let i = 0; i < 32; i += 1) ({ project } = await saveProjectAction(imported, 'c-body', { type: 'undo' }));
+  assert.deepEqual(project.position, { round: 24, count: 78 });
+  imported.close();
+
+  const factory = new IDBFactory();
+  await seed(factory, 2, synthetic.projects);
+  const upgraded = await openCounterStorage(factory);
+  check(await loadBackup(upgraded));
+  upgraded.close();
 });

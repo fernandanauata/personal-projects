@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "preferences": {
+    "sound": true,
+    "keepScreenAwake": true
+  },
+  "projects": [
+    {
+      "version": 1,
+      "projectId": "p-body",
+      "counterId": "c-body",
+      "name": "Squig body",
+      "archived": false,
+      "notes": "Burgundy body.\nStuff from R20, marker at the back.",
+      "position": {
+        "round": 25,
+        "count": 31
+      },
+      "history": [
+        {
+          "round": 24,
+          "count": 60
+        },
+        {
+          "round": 24,
+          "count": 61
+        },
+        {
+          "round": 24,
+          "count": 62
+        },
+        {
+          "round": 24,
+          "count": 63
+        },
+        {
+          "round": 24,
+          "count": 64
+        },
+        {
+          "round": 24,
+          "count": 65
+        },
+        {
+          "round": 24,
+          "count": 66
+        },
+        {
+          "round": 24,
+          "count": 67
+        },
+        {
+          "round": 24,
+          "count": 68
+        },
+        {
+          "round": 24,
+          "count": 69
+        },
+        {
+          "round": 24,
+          "count": 70
+        },
+        {
+          "round": 24,
+          "count": 71
+        },
+        {
+          "round": 24,
+          "count": 72
+        },
+        {
+          "round": 24,
+          "count": 73
+        },
+        {
+          "round": 24,
+          "count": 74
+        },
+        {
+          "round": 24,
+          "count": 75
+        },
+        {
+          "round": 24,
+          "count": 76
+        },
+        {
+          "round": 24,
+          "count": 77
+        },
+        {
+          "round": 24,
+          "count": 78
+        },
+        {
+          "round": 25,
+          "count": 0
+        },
+        {
+          "round": 25,
+          "count": 1
+        },
+        {
+          "round": 25,
+          "count": 2
+        },
+        {
+          "round": 25,
+          "count": 3
+        },
+        {
+          "round": 25,
+          "count": 4
+        },
+        {
+          "round": 25,
+          "count": 5
+        },
+        {
+          "round": 25,
+          "count": 6
+        },
+        {
+          "round": 25,
+          "count": 7
+        },
+        {
+          "round": 25,
+          "count": 8
+        },
+        {
+          "round": 25,
+          "count": 9
+        },
+        {
+          "round": 25,
+          "count": 10
+        },
+        {
+          "round": 25,
+          "count": 11
+        },
+        {
+          "round": 25,
+          "count": 12
+        },
+        {
+          "round": 25,
+          "count": 13
+        },
+        {
+          "round": 25,
+          "count": 14
+        },
+        {
+          "round": 25,
+          "count": 15
+        },
+        {
+          "round": 25,
+          "count": 16
+        },
+        {
+          "round": 25,
+          "count": 17
+        },
+        {
+          "round": 25,
+          "count": 18
+        },
+        {
+          "round": 25,
+          "count": 19
+        },
+        {
+          "round": 25,
+          "count": 20
+        },
+        {
+          "round": 25,
+          "count": 21
+        },
+        {
+          "round": 25,
+          "count": 22
+        },
+        {
+          "round": 25,
+          "count": 23
+        },
+        {
+          "round": 25,
+          "count": 24
+        },
+        {
+          "round": 25,
+          "count": 25
+        },
+        {
+          "round": 25,
+          "count": 26
+        },
+        {
+          "round": 25,
+          "count": 27
+        },
+        {
+          "round": 25,
+          "count": 28
+        },
+        {
+          "round": 25,
+          "count": 29
+        },
+        {
+          "round": 25,
+          "count": 30
+        }
+      ],
+      "settings": {
+        "defaultTarget": 24,
+        "autoAdvance": false,
+        "roundTargets": {
+          "1": 6,
+          "2": 12,
+          "3": 18,
+          "4": 24,
+          "5": 30,
+          "6": 36,
+          "7": 42,
+          "8": 48,
+          "9": 54,
+          "10": 60,
+          "11": 66,
+          "12": 72,
+          "13": 78,
+          "14": 78,
+          "15": 78,
+          "16": 78,
+          "17": 78,
+          "18": 78,
+          "19": 78,
+          "20": 78,
+          "21": 78,
+          "22": 78,
+          "23": 78,
+          "24": 78,
+          "25": 72,
+          "26": 66,
+          "27": 66,
+          "28": 60,
+          "29": 50
+        },
+        "roundGuides": {
+          "25": {
+            "instruction": "Work 11 sc, then dec",
+            "repeats": 6
+          },
+          "26": {
+            "instruction": "10 sc, dec [marker at back]",
+            "repeats": 6
+          },
+          "28": {
+            "instruction": "7 sc, dec, (8 sc, dec) x5, 7 sc",
+            "repeats": 0
+          }
+        }
+      }
+    },
+    {
+      "version": 1,
+      "projectId": "p-swatch",
+      "counterId": "c-swatch",
+      "name": "Practice square",
+      "archived": true,
+      "notes": "",
+      "position": {
+        "round": 3,
+        "count": 4
+      },
+      "history": [
+        {
+          "round": 3,
+          "count": 3
+        }
+      ],
+      "settings": {
+        "defaultTarget": 20,
+        "autoAdvance": true,
+        "roundTargets": {}
+      }
+    }
+  ]
+}
