@@ -16,9 +16,10 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>1b · Offline install</td><td>Complete</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1c · MVP screens</td><td>Complete</td><td>18,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1d · Usability iteration</td><td>Pass complete, device retest pending</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>F1 · Reliable updates</td><td>Deployed, iPhone check pending</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>F1 · Reliable updates</td><td>Complete, iPhone check passed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C1 · Pattern parser</td><td>Complete</td><td>9,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>C2 to C5 · Round checklist</td><td>Planned</td><td>42,000 context tokens across four sessions</td><td>Pending</td></tr>
+<tr><td>C2 · Data model and migration</td><td>Complete, not deployed</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>C3 to C5 · Round checklist</td><td>Planned</td><td>30,000 context tokens across three sessions</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -194,6 +195,8 @@ All 20 tests passed, including a new one for waiting on saves and reporting a ne
 
 GitHub Pages deployed `7008d19`, and the live worker and bundle include the fix and that build ID. [Deployment run](https://github.com/fernandanauata/personal%2Dprojects/actions/runs/48907437601) Next, the user checks on iPhone that Settings shows the deployed commit and that a new project can start at round 23. Phones on the old build should switch after one or two reloads.
 
+**iPhone check passed.** On December 11, 2026 the user confirmed build 0e97f76 on iPhone and that a new project started at round 23.
+
 ### Round checklist decisions
 
 * **Format.** One round per line: `R7: (5 sc, inc) x6 = 42`. A range such as `R8 to R12: 42 sc = 42`, or the common hyphen form, makes identical rounds. Items are separated by commas, and plain stitches may come before and after a repeat, as in `R7: 2 sc, (5 sc, inc) x5, 3 sc, inc = 42`. An item is an optional count and a stitch, or a group in parentheses followed by `x` and a number. Nesting is not allowed. The `= total` is optional, but a mismatch is an error. Text in square brackets is a note, such as a color change `[change to pink]`. A trailing `in MR` is allowed. Blank lines are skipped.
@@ -238,6 +241,36 @@ Touch a new `src/pattern.ts`, `tests/pattern.test.mjs`, and `tests/pattern.json`
 
 All 61 tests passed, with 20 existing and 41 new for the parser. They cover each C1 case, ranges, a Windows line ending, error line numbers, size and count limits, and no dashes in messages. Cases that future ports can reuse are in `tests/pattern.json`. TypeScript checking and the production build passed. Actual context growth was unavailable. Next is C2.
 
+### Session C1 follow up · x N on a single stitch
+
+A single stitch can now take a repeat, as in `R2: inc x6 = 12`. It parses as a group of one stitch, so it gives one checkbox per repeat. The six checkboxes each make 2 stitches, because `inc` makes 2. A count and a loop marker work too, as in `2 sc x3` and `sc FLO x4`, and `x` can be the multiplication sign or `*`. Three tests cover it.
+
+**Real pattern run (Monster Squig, 126 round lines in 20 sections).** 121 lines parse and 5 fail. All five are the Crest rounds, such as `R6: sc = 12 [work 11 hdc before sc, ...]`. The parser reads `sc` as 1 stitch and ignores the note, so it reports "adds up to 1, not 12". The 11 hdc exist only inside a note. This does not come from the spec. The line is written in a way the format cannot express, so the fix is in the text, such as `R6: 11 hdc, sc = 12`. That works today because `hdc` is already a known stitch. The numbers in the pattern are right and nothing was changed.
+
+* **Not failures.** Notes with `ch`, `sl st`, `turn` and other words parse because notes are ignored. `in MR` parses on every R1 line. Ranges and `x N` lines parse.
+* **Pasting the whole markdown file fails by design.** Run as one paste, the headings and code fences give 20 "expected a round" errors, and repeated R1 to R27 across pieces give 89 overlap errors. Each piece has to be pasted into its own project. The `ch`, `sl st` and `hdc` as a note issues are the C6 questions already listed under Deferred.
+* **Decision needed, not added.** A way to write `ch` and `sl st` as zero stitch steps would let the Legs heel rows (`R7`, `R8`) and the Eyelids carry their turning chains as real steps. That is a new stitch rule, so it is left for the user.
+
+All 64 tests passed after this change.
+
+### Session C2 result
+
+Counter state is now version 2. `settings.pattern` holds `{ source, rounds }`, where `rounds` is the parser output, or `null`. `roundTargets`, `roundGuides`, `setRoundTarget` and `completeRepeat` are gone. `src/counter.ts` takes the target from the pattern round total and falls back to the default target. A pattern round always moves to the next round on completion, and a round without a line follows the auto advance setting. `checkGroup { round, index }` moves the count to the end of the current group as one Undo step. It does nothing for a stale index, a different round, or a round with no pattern line. `getProgress` also returns `patternRound`, `currentGroup` (the unchecked group, or -1) and `patternComplete`, which is true once the position is past the highest pattern round. `addBatch` now also works inside a group.
+
+IndexedDB moved to schema 3. The upgrade runs in the upgrade transaction. A version 2 project keeps its position, Undo history, name, notes and archive flag. A round target becomes `R23: 42 st`. A guide with repeats becomes equal groups with the instruction as a note, as in `R25: (12 st) x6 [Work 11 sc, then dec]`. Brackets in an instruction become parentheses. If any record cannot be upgraded the whole upgrade aborts and schema 2 data stays as it was, and the app shows its load error. Backup export is version 2, and a version 1 backup still imports and migrates the same way. A version 1 file holding version 2 projects, or the reverse, is rejected.
+
+**Decisions on ambiguous points.**
+
+* A round target over 999 stitches, a round over 9999, or more than 500 rounds cannot be a pattern line, so that round drops back to the default target. The count and Undo are never touched. Notes are cut to 400 characters each, and dropped if the total passes the 20,000 character input limit.
+* Stored rounds are checked shallowly (round, total, ascending checkbox ends that reach the total, no repeated round) and not re parsed against the source, so a future parser change cannot make saved projects unsavable.
+* `checkGroup` carries the group index so a double tap cannot check the next group.
+* The fixture file `tests/transitions.json` replaced its round override case with three pattern cases. Fixtures now use an optional `pattern` text, so a port needs the parser.
+* A pattern edit is a `setup` save and never changes position or history. Lowering a total below the count shows the overage.
+
+**Minimal screen changes, so the app still builds.** Setup swaps the override rows for one plain Pattern lines box. Save lists every parse error and saves nothing while any remain. There is no preview. Counter shows the pattern line, "N of M groups done", "Pattern complete", and a Check group button beside the batch control. These are stand ins. C3 and C4 replace them.
+
+All 73 tests passed, with 9 new or rewritten for C2. They cover the fixtures, Undo after the last group, a stale index, Pattern complete, schema 2 to 3 upgrade with position and Undo kept, an aborted upgrade, version 1 and 2 backup import, invalid pattern backups, and pattern edits that leave position alone. TypeScript checking and the production build passed. Actual context growth was unavailable. Nothing was deployed or pushed. Browser click through is pending until C3 and C4.
+
 ### Session C2 · Data model and migration
 
 Touch `src/counter.ts`, `src/storage.ts`, `src/backup.ts`, and tests. Estimate 12,000 context tokens. Move the counter state to version 2 with `settings.pattern` holding the parsed rounds and the source text. Add `checkGroup`, take the target from the pattern, and auto advance pattern rounds. Upgrade IndexedDB to schema 3 inside the upgrade transaction, migrating guides and round targets. Export backup version 2 and keep importing version 1. Verify the existing project keeps its position and Undo, Undo after the last group returns to that group's start, pattern edits never move the position, and an aborted upgrade leaves data intact.
@@ -263,4 +296,4 @@ Use the strongest model to review C1 to C5, then try a real amigurumi pattern on
 
 ### Results
 
-Planning added the C1 parser cases, the C5 resume summary, and the F1 iPhone check. C1 is built and committed, not deployed because nothing imports it yet. The F1 iPhone check is still pending and is faster by hand. The next step is C2.
+C1 and its x N follow up are built. C2 is built and committed locally, not pushed. The F1 iPhone check passed. The next step is C3, after the user answers the open question about `ch` and `sl st` and whether to fix the five Crest lines in the source text.

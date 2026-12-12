@@ -1,10 +1,10 @@
 import { createCounter, transition } from './counter.ts';
 import type { CounterAction, CounterSettings } from './counter.ts';
-import { validateBackup, validProject } from './backup.ts';
+import { upgradeProject, validateBackup, validProject } from './backup.ts';
 import type { Backup, Preferences, Project } from './backup.ts';
 
 export const databaseName = 'fernandanauata.stitchcounter';
-const databaseVersion = 2;
+const databaseVersion = 3;
 const storeName = 'counters';
 const preferencesStore = 'preferences';
 const preferencesId = 'app';
@@ -24,22 +24,36 @@ export function openCounterStorage(factory: IDBFactory = indexedDB, onVersionCha
     const request = factory.open(databaseName, databaseVersion);
     request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result;
+      const transaction = request.transaction!;
       const counters = oldVersion === 0
         ? db.createObjectStore(storeName, { keyPath: 'counterId' })
-        : request.transaction!.objectStore(storeName);
+        : transaction.objectStore(storeName);
+      // Any record that cannot be upgraded aborts the whole upgrade, so the old data stays as it was.
+      const upgrade = (record: unknown) => {
+        const project = upgradeProject(record);
+        if (project) counters.put(project);
+        else transaction.abort();
+      };
       if (oldVersion === 1) {
         const legacy = counters.get(legacyCounterId);
         legacy.onsuccess = () => {
-          if (legacy.result === undefined) return;
-          const project = { ...legacy.result, name: 'My project', notes: '', archived: false };
-          if (validProject(project)) counters.put(project);
-          else request.transaction!.abort();
+          if (legacy.result !== undefined) upgrade({ ...legacy.result, name: 'My project', notes: '', archived: false });
+        };
+      } else if (oldVersion === 2) {
+        const cursor = counters.openCursor();
+        cursor.onsuccess = () => {
+          const entry = cursor.result;
+          if (!entry) return;
+          upgrade(entry.value);
+          entry.continue();
         };
       }
-      db.createObjectStore(preferencesStore).put({
-        sound: false,
-        keepScreenAwake: legacyWakePreference(),
-      }, preferencesId);
+      if (oldVersion < 2) {
+        db.createObjectStore(preferencesStore).put({
+          sound: false,
+          keepScreenAwake: legacyWakePreference(),
+        }, preferencesId);
+      }
     };
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
@@ -100,7 +114,7 @@ export function loadBackup(db: IDBDatabase): Promise<Backup> {
   return transact(db, [storeName, preferencesStore], 'readonly', (transaction, result) => {
     const projects = transaction.objectStore(storeName).getAll();
     const preferences = transaction.objectStore(preferencesStore).get(preferencesId);
-    preferences.onsuccess = () => result({ version: 1, projects: projects.result, preferences: preferences.result });
+    preferences.onsuccess = () => result({ version: 2, projects: projects.result, preferences: preferences.result });
   });
 }
 

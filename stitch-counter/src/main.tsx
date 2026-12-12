@@ -174,7 +174,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
         const result = await save(project.counterId, action);
         if (!result) return false;
         setCue({ id: project.counterId, round: result.completedRound });
-        if (action.type === 'add' || action.type === 'addBatch' || action.type === 'completeRepeat') setTick((value) => value + 1);
+        if (action.type === 'add' || action.type === 'addBatch' || action.type === 'checkGroup') setTick((value) => value + 1);
         return true;
       }} />}
     {page === 'Setup' && project && <Setup key={project.counterId} project={project} save={async (name, notes, settings) => {

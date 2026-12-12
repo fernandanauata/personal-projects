@@ -58,16 +58,43 @@
       ]
     },
     {
-      "name": "Round overrides apply on entry and survive Undo",
+      "name": "Pattern totals set the target and always advance, even with auto advance off",
       "defaultTarget": 24,
+      "pattern": "R1: 2 st\nR2: 3 st",
       "position": { "round": 1, "count": 1 },
       "steps": [
-        { "action": { "type": "setRoundTarget", "round": 1, "target": 2 }, "round": 1, "count": 1, "target": 2, "completedRound": null },
-        { "action": { "type": "setRoundTarget", "round": 2, "target": 3 }, "round": 1, "count": 1, "target": 2, "completedRound": null },
-        { "action": { "type": "setAutoAdvance", "enabled": true }, "round": 1, "count": 1, "target": 2, "completedRound": null },
         { "action": { "type": "add" }, "round": 2, "count": 0, "target": 3, "completedRound": 1 },
-        { "action": { "type": "undo" }, "round": 1, "count": 1, "target": 2, "completedRound": null },
-        { "action": { "type": "setRoundTarget", "round": 1, "target": null }, "round": 1, "count": 1, "target": 24, "completedRound": null }
+        { "action": { "type": "undo" }, "round": 1, "count": 1, "target": 2, "completedRound": null }
+      ]
+    },
+    {
+      "name": "A round without a pattern line uses the default target and auto advance",
+      "defaultTarget": 2,
+      "pattern": "R1: 1 st",
+      "position": { "round": 2, "count": 1 },
+      "steps": [
+        { "action": { "type": "add" }, "round": 2, "count": 2, "target": 2, "completedRound": 2 },
+        { "action": { "type": "undo" }, "round": 2, "count": 1, "target": 2, "completedRound": null },
+        { "action": { "type": "setAutoAdvance", "enabled": true }, "round": 2, "count": 1, "target": 2, "completedRound": null },
+        { "action": { "type": "add" }, "round": 3, "count": 0, "target": 2, "completedRound": 2 }
+      ]
+    },
+    {
+      "name": "Checking a group moves the count to its end, one Undo each, and the last group advances",
+      "defaultTarget": 24,
+      "pattern": "R7: 2 sc, (5 sc, inc) x2, 3 sc = 19\nR8: 4 st",
+      "position": { "round": 7, "count": 0 },
+      "steps": [
+        { "action": { "type": "checkGroup", "round": 7, "index": 0 }, "round": 7, "count": 2, "target": 19, "completedRound": null },
+        { "action": { "type": "checkGroup", "round": 7, "index": 0 }, "round": 7, "count": 2, "target": 19, "completedRound": null },
+        { "action": { "type": "checkGroup", "round": 7, "index": 2 }, "round": 7, "count": 2, "target": 19, "completedRound": null },
+        { "action": { "type": "add" }, "round": 7, "count": 3, "target": 19, "completedRound": null },
+        { "action": { "type": "checkGroup", "round": 7, "index": 1 }, "round": 7, "count": 9, "target": 19, "completedRound": null },
+        { "action": { "type": "checkGroup", "round": 7, "index": 2 }, "round": 7, "count": 16, "target": 19, "completedRound": null },
+        { "action": { "type": "addBatch", "round": 7 }, "round": 8, "count": 0, "target": 4, "completedRound": 7 },
+        { "action": { "type": "undo" }, "round": 7, "count": 16, "target": 19, "completedRound": null },
+        { "action": { "type": "checkGroup", "round": 7, "index": 3 }, "round": 8, "count": 0, "target": 4, "completedRound": 7 },
+        { "action": { "type": "undo" }, "round": 7, "count": 16, "target": 19, "completedRound": null }
       ]
     }
   ]

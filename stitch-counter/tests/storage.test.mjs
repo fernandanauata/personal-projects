@@ -5,6 +5,33 @@ import {
   createProject, databaseName, loadBackup, openCounterStorage, replaceBackup, savePreference, saveProjectAction, whenWritesSettle,
 } from '../src/storage.ts';
 import { createCounter, transition } from '../src/counter.ts';
+import { parsePattern } from '../src/pattern.ts';
+
+const legacyKeys = (state, roundTargets = {}, roundGuides) => ({
+  ...state,
+  version: 1,
+  settings: {
+    defaultTarget: state.settings.defaultTarget,
+    autoAdvance: state.settings.autoAdvance,
+    roundTargets,
+    ...(roundGuides ? { roundGuides } : {}),
+  },
+});
+
+const seed = (factory, version, stores) => new Promise((resolve, reject) => {
+  const request = factory.open(databaseName, version);
+  request.onupgradeneeded = () => {
+    const db = request.result;
+    db.createObjectStore('counters', { keyPath: 'counterId' });
+    if (version >= 2) db.createObjectStore('preferences').put({ sound: true, keepScreenAwake: false }, 'app');
+    for (const record of stores) request.transaction.objectStore('counters').add(record);
+  };
+  request.onerror = () => reject(request.error);
+  request.onsuccess = () => {
+    request.result.close();
+    resolve();
+  };
+});
 
 const loadCounter = async (db) => (await loadBackup(db)).projects[0];
 const saveCounterAction = async (db, id, action) => {
@@ -76,10 +103,11 @@ test('an aborted save leaves the last committed state and allows the next action
 
 test('upgrades a version one counter and preserves its exact data and wake preference', async () => {
   const factory = new IDBFactory();
-  let legacy = createCounter('local-project', 'local-counter', 2);
+  let current = createCounter('local-project', 'local-counter', 2);
   for (const action of [
     { type: 'setAutoAdvance', enabled: true }, { type: 'add' }, { type: 'add' }, { type: 'add' },
-  ]) legacy = transition(legacy, action).state;
+  ]) current = transition(current, action).state;
+  const legacy = legacyKeys(current);
 
   await new Promise((resolve, reject) => {
     const request = factory.open(databaseName, 1);
@@ -98,7 +126,7 @@ test('upgrades a version one counter and preserves its exact data and wake prefe
   try {
     const db = await openCounterStorage(factory);
     const { projects, preferences } = await loadBackup(db);
-    assert.deepEqual(projects, [{ ...legacy, name: 'My project', notes: '', archived: false }]);
+    assert.deepEqual(projects, [{ ...current, name: 'My project', notes: '', archived: false }]);
     assert.deepEqual(preferences, { sound: false, keepScreenAwake: false });
     const { project } = await saveProjectAction(db, legacy.counterId, { type: 'undo' });
     assert.deepEqual(project.position, legacy.history.at(-1));
@@ -109,6 +137,54 @@ test('upgrades a version one counter and preserves its exact data and wake prefe
   }
 });
 
+test('upgrades a version two project to schema three, keeping position and Undo', async () => {
+  const factory = new IDBFactory();
+  let current = { ...createCounter('p1', 'c1', 24, 23), name: 'Squig', notes: 'keep', archived: false };
+  for (const type of ['add', 'add', 'nextRound', 'add']) current = { ...current, ...transition(current, { type }).state };
+  const instruction = 'Work [11 sc], then dec = ok';
+  const legacy = legacyKeys(current, { 23: 42, 25: 72, 30: 1500 }, { 25: { instruction, repeats: 6 } });
+  await seed(factory, 2, [legacy]);
+
+  const db = await openCounterStorage(factory);
+  const { projects, preferences } = await loadBackup(db);
+  assert.deepEqual(preferences, { sound: true, keepScreenAwake: false });
+  const [project] = projects;
+  assert.equal(project.version, 2);
+  assert.deepEqual(project.position, current.position);
+  assert.deepEqual(project.history, current.history);
+  assert.deepEqual({ name: project.name, notes: project.notes }, { name: 'Squig', notes: 'keep' });
+  assert.equal(project.settings.roundTargets, undefined);
+  assert.equal(project.settings.roundGuides, undefined);
+  // The 1500 stitch round cannot be a pattern line, so it falls back to the default target.
+  assert.equal(project.settings.pattern.source, 'R23: 42 st\nR25: (12 st) x6 [Work (11 sc), then dec = ok]');
+  assert.deepEqual(project.settings.pattern.rounds.map(({ round, total }) => [round, total]), [[23, 42], [25, 72]]);
+  assert.equal(project.settings.pattern.rounds[1].checkboxes.length, 6);
+  const { project: undone } = await saveProjectAction(db, project.counterId, { type: 'undo' });
+  assert.deepEqual(undone.position, current.history.at(-1));
+  db.close();
+});
+
+test('an upgrade with a record it cannot migrate aborts and leaves schema two data intact', async () => {
+  const factory = new IDBFactory();
+  const good = legacyKeys({ ...createCounter('p1', 'c1', 24), name: 'Good', notes: '', archived: false }, { 2: 10 });
+  const bad = { ...legacyKeys({ ...createCounter('p2', 'c2', 24), name: 'Bad', notes: '', archived: false }), position: { round: 0, count: 0 } };
+  await seed(factory, 2, [good, bad]);
+
+  await assert.rejects(openCounterStorage(factory));
+  const raw = await new Promise((resolve, reject) => {
+    const request = factory.open(databaseName, 2);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  assert.equal(raw.version, 2);
+  const records = await new Promise((resolve) => {
+    const request = raw.transaction('counters').objectStore('counters').getAll();
+    request.onsuccess = () => resolve(request.result);
+  });
+  raw.close();
+  assert.deepEqual(records.sort((a, b) => a.counterId.localeCompare(b.counterId)), [good, bad]);
+});
+
 test('sets up, duplicates, archives, restores and deletes independent projects', async () => {
   const db = await openCounterStorage(new IDBFactory());
   const original = await createProject(db, 'Hat');
@@ -117,7 +193,7 @@ test('sets up, duplicates, archives, restores and deletes independent projects',
   await saveProjectAction(db, id, { type: 'rename', name: 'Wool hat' });
   const { project: renamed } = await saveProjectAction(db, id, {
     type: 'setup', name: 'Wool hat', notes: 'Use blue yarn',
-    settings: { defaultTarget: 5, roundTargets: { 1: 2 }, autoAdvance: true },
+    settings: { defaultTarget: 5, autoAdvance: true, pattern: { source: 'R1: 2 st', rounds: parsePattern('R1: 2 st').rounds } },
   });
   assert.equal(renamed.name, 'Wool hat');
   assert.deepEqual(renamed.position, { round: 1, count: 1 });
@@ -157,13 +233,15 @@ test('round trips all data and rejects invalid backups without changing it', asy
     [project, { ...project, counterId: 'different' }],
     [project, { ...project, projectId: 'different' }],
     [{ ...project, history: [{ round: 0, count: 0 }] }],
-    [{ ...project, settings: { ...project.settings, roundTargets: { '01': 9 } } }],
+    [{ ...project, settings: { ...project.settings, pattern: { source: 'x', rounds: [{ round: 1, total: 5, checkboxes: [{ end: 3 }] }] } } }],
+    [{ ...project, settings: { ...project.settings, pattern: { source: 'x', rounds: [{ round: 1, total: 3, checkboxes: [{ end: 3 }] }, { round: 1, total: 3, checkboxes: [{ end: 3 }] }] } } }],
+    [{ ...project, version: 1 }],
     [{ ...project, position: { round: 1, count: -1 } }],
   ]) {
     await assert.rejects(replaceBackup(db, { ...backup, projects }));
     assert.deepEqual(await loadBackup(db), backup);
   }
-  await assert.rejects(replaceBackup(db, { ...backup, version: 2 }));
+  await assert.rejects(replaceBackup(db, { ...backup, version: 3 }));
   await assert.rejects(replaceBackup(db, { ...backup, preferences: { sound: 'yes', keepScreenAwake: true } }));
   assert.deepEqual(await loadBackup(db), backup);
 
@@ -179,40 +257,66 @@ test('round trips all data and rejects invalid backups without changing it', asy
   db.close();
 });
 
-test('starts at a chosen round and persists instructions and repeat Undo', async () => {
+test('checks groups from a pattern, advances, and keeps Undo across reload', async () => {
   const factory = new IDBFactory();
   let db = await openCounterStorage(factory);
   const project = await createProject(db, 'Shaping', 25);
   const { counterId } = project;
-  const instruction = 'Work 11 single crochets, then decrease.';
-  const settings = {
-    ...project.settings,
-    roundTargets: { 25: 72 },
-    roundGuides: { 25: { instruction, repeats: 6 } },
-    autoAdvance: true,
-  };
+  const source = 'R25: (11 sc, dec) x6 = 72\nR26: (10 sc, dec) x6 = 66';
+  const settings = { ...project.settings, pattern: { source, rounds: parsePattern(source).rounds } };
   await saveProjectAction(db, counterId, { type: 'setup', name: project.name, notes: '', settings });
   await saveProjectAction(db, counterId, { type: 'add' });
-  for (let repeat = 1; repeat <= 6; repeat++) {
-    const result = await saveProjectAction(db, counterId, { type: 'completeRepeat', round: 25 });
-    assert.equal(result.completedRound, repeat === 6 ? 25 : null);
-    assert.deepEqual(result.project.position, repeat === 6
+  for (let group = 0; group < 6; group++) {
+    const result = await saveProjectAction(db, counterId, { type: 'checkGroup', round: 25, index: group });
+    assert.equal(result.completedRound, group === 5 ? 25 : null);
+    assert.deepEqual(result.project.position, group === 5
       ? { round: 26, count: 0 }
-      : { round: 25, count: repeat * 12 });
+      : { round: 25, count: (group + 1) * 12 });
   }
-  await saveProjectAction(db, counterId, { type: 'completeRepeat', round: 25 });
+  await saveProjectAction(db, counterId, { type: 'checkGroup', round: 25, index: 6 });
   db.close();
 
   db = await openCounterStorage(factory);
   const saved = await loadCounter(db);
   assert.deepEqual(saved.position, { round: 26, count: 0 });
-  assert.deepEqual(saved.settings.roundGuides, settings.roundGuides);
+  assert.deepEqual(saved.settings.pattern, settings.pattern);
   const backup = JSON.parse(JSON.stringify(await loadBackup(db)));
   await replaceBackup(db, backup);
-  backup.projects[0].settings.roundGuides[25].repeats = 5;
-  await assert.rejects(replaceBackup(db, backup), /Invalid/);
   const undone = await saveProjectAction(db, counterId, { type: 'undo' });
   assert.deepEqual(undone.project.position, { round: 25, count: 60 });
+  db.close();
+});
+
+test('editing the pattern never moves the position or Undo history', async () => {
+  const db = await openCounterStorage(new IDBFactory());
+  const project = await createProject(db, 'Edits', 3);
+  const { counterId } = project;
+  await saveProjectAction(db, counterId, { type: 'add' });
+  const before = await saveProjectAction(db, counterId, { type: 'add' });
+  for (const source of ['R3: 2 st', 'R3: 50 st\nR4: 5 st', 'R9: 4 st', '']) {
+    const parsed = parsePattern(source);
+    const pattern = parsed.rounds.length ? { source, rounds: parsed.rounds } : null;
+    const { project: edited } = await saveProjectAction(db, counterId, {
+      type: 'setup', name: project.name, notes: '', settings: { ...before.project.settings, pattern },
+    });
+    assert.deepEqual(edited.position, before.project.position);
+    assert.deepEqual(edited.history, before.project.history);
+  }
+  db.close();
+});
+
+test('imports a version one backup as version two and exports version two', async () => {
+  const db = await openCounterStorage(new IDBFactory());
+  const state = { ...createCounter('old-p', 'old-c', 24, 4), name: 'Old', notes: '', archived: false };
+  const old = legacyKeys(state, { 4: 30, 5: 12 }, { 5: { instruction: 'Go', repeats: 3 } });
+  const imported = await replaceBackup(db, { version: 1, projects: [old], preferences: { sound: true, keepScreenAwake: true } });
+  assert.equal(imported.version, 2);
+  const loaded = await loadBackup(db);
+  assert.deepEqual(loaded, imported);
+  assert.equal(loaded.projects[0].settings.pattern.source, 'R4: 30 st\nR5: (4 st) x3 [Go]');
+  assert.deepEqual(loaded.projects[0].position, state.position);
+  await assert.rejects(replaceBackup(db, { version: 1, projects: [{ ...old, version: 2 }], preferences: loaded.preferences }));
+  assert.deepEqual(await loadBackup(db), loaded);
   db.close();
 });
 

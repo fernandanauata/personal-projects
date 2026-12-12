@@ -1,22 +1,24 @@
+import type { PatternRound } from './pattern.ts';
+
 export interface Position {
   readonly round: number;
   readonly count: number;
 }
 
-export interface RoundGuide {
-  readonly instruction: string;
-  readonly repeats: number;
+/** The pasted text and the rounds parsed from it. Only saved when the text has no errors. */
+export interface PatternSettings {
+  readonly source: string;
+  readonly rounds: readonly PatternRound[];
 }
 
 export interface CounterSettings {
   readonly defaultTarget: number;
-  readonly roundTargets: Readonly<Partial<Record<number, number>>>;
-  readonly roundGuides?: Readonly<Partial<Record<number, RoundGuide>>>;
   readonly autoAdvance: boolean;
+  readonly pattern: PatternSettings | null;
 }
 
 export interface CounterState {
-  readonly version: 1;
+  readonly version: 2;
   readonly projectId: string;
   readonly counterId: string;
   readonly position: Position;
@@ -26,12 +28,12 @@ export interface CounterState {
 
 export type CounterAction =
   | { type: 'add' }
-  | { type: 'addBatch' | 'completeRepeat'; round: number }
+  | { type: 'addBatch'; round: number }
+  | { type: 'checkGroup'; round: number; index: number }
   | { type: 'nextRound' }
   | { type: 'resetRound' }
   | { type: 'undo' }
   | { type: 'setDefaultTarget'; target: number }
-  | { type: 'setRoundTarget'; round: number; target: number | null }
   | { type: 'setAutoAdvance'; enabled: boolean };
 
 export interface Transition {
@@ -51,21 +53,37 @@ export function createCounter(projectId: string, counterId: string, defaultTarge
   }
   if (!isPositiveInteger(startingRound)) throw new RangeError('Starting round must be a positive whole number');
   return {
-    version: 1,
+    version: 2,
     projectId,
     counterId,
     position: { round: startingRound, count: 0 },
     history: [],
-    settings: { defaultTarget, roundTargets: {}, autoAdvance: false },
+    settings: { defaultTarget, autoAdvance: false, pattern: null },
   };
 }
 
+export function patternRoundAt(settings: CounterSettings, round: number): PatternRound | null {
+  return settings.pattern?.rounds.find((entry) => entry.round === round) ?? null;
+}
+
+/** Index of the first checkbox not yet reached by the count, or -1 when every group is done. */
+export function currentGroupIndex(patternRound: PatternRound, count: number): number {
+  return patternRound.checkboxes.findIndex((box) => box.end > count);
+}
+
 export function getProgress({ position, settings }: CounterState) {
-  const target = settings.roundTargets[position.round] ?? settings.defaultTarget;
+  const patternRound = patternRoundAt(settings, position.round);
+  const target = patternRound?.total ?? settings.defaultTarget;
+  const lastPatternRound = settings.pattern?.rounds.reduce((last, entry) => Math.max(last, entry.round), 0) ?? 0;
   return {
     target,
     remaining: Math.max(0, target - position.count),
     overage: Math.max(0, position.count - target),
+    patternRound,
+    /** The group that Check group would complete, or -1. */
+    currentGroup: patternRound ? currentGroupIndex(patternRound, position.count) : -1,
+    /** True once the position is past the last round of a saved pattern. */
+    patternComplete: lastPatternRound > 0 && position.round > lastPatternRound,
   };
 }
 
@@ -88,24 +106,21 @@ export function transition(state: CounterState, action: CounterAction): Transiti
   switch (action.type) {
     case 'add':
     case 'addBatch':
-    case 'completeRepeat': {
+    case 'checkGroup': {
       if (count === Number.MAX_SAFE_INTEGER) return unchanged;
-      const { target, remaining } = getProgress(state);
-      const repeats = settings.roundGuides?.[round]?.repeats ?? 0;
+      const { target, remaining, patternRound, currentGroup } = getProgress(state);
       let nextCount = count + 1;
-      if (action.type !== 'add') {
+      if (action.type === 'addBatch') {
         if (action.round !== round || remaining === 0) return unchanged;
-        if (action.type === 'completeRepeat') {
-          if (!isPositiveInteger(repeats) || target % repeats !== 0) return unchanged;
-          const size = target / repeats;
-          nextCount += size - 1 - count % size;
-        } else {
-          if (repeats > 0) return unchanged;
-          nextCount = count + Math.min(10, remaining);
-        }
+        nextCount = count + Math.min(10, remaining);
+      } else if (action.type === 'checkGroup') {
+        // Only the current group can be checked, so a stale tap cannot check the next one.
+        if (!patternRound || action.round !== round || currentGroup < 0 || action.index !== currentGroup) return unchanged;
+        nextCount = patternRound.checkboxes[currentGroup].end;
       }
       const completedRound = nextCount === target ? round : null;
-      const nextPosition = completedRound !== null && settings.autoAdvance && round < Number.MAX_SAFE_INTEGER
+      const advances = patternRound !== null || settings.autoAdvance;
+      const nextPosition = completedRound !== null && advances && round < Number.MAX_SAFE_INTEGER
         ? { round: round + 1, count: 0 }
         : { round, count: nextCount };
       return move(state, nextPosition, completedRound);
@@ -126,31 +141,6 @@ export function transition(state: CounterState, action: CounterAction): Transiti
         state: { ...state, settings: { ...settings, defaultTarget: action.target } },
         completedRound: null,
       };
-    case 'setRoundTarget': {
-      const { round, target } = action;
-      if (!isPositiveInteger(round) || (target !== null && !isPositiveInteger(target))) return unchanged;
-      if ((settings.roundTargets[round] ?? null) === target) return unchanged;
-
-      const roundTargets = { ...settings.roundTargets };
-      if (target === null) {
-        delete roundTargets[round];
-        if (settings.roundGuides?.[round]) {
-          const roundGuides = { ...settings.roundGuides };
-          delete roundGuides[round];
-          return { state: { ...state, settings: { ...settings, roundTargets, roundGuides } }, completedRound: null };
-        }
-      }
-      else {
-        const repeats = settings.roundGuides?.[round]?.repeats ?? 0;
-        if (repeats > 0 && target % repeats !== 0) return unchanged;
-        roundTargets[round] = target;
-      }
-
-      return {
-        state: { ...state, settings: { ...settings, roundTargets } },
-        completedRound: null,
-      };
-    }
     case 'setAutoAdvance':
       return action.enabled === settings.autoAdvance
         ? unchanged
