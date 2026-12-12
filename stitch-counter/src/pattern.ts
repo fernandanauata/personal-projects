@@ -194,6 +194,21 @@ function splitTopLevel(text: string): string[] {
 
 function parseItem(text: string, notes: string[]): GroupItem | SingleItem {
   if (!text.startsWith('(')) {
+    // A single stitch with a repeat, such as "inc x6", is a group of one stitch.
+    const repeated = /^(.*?)\s*[x×*]\s*(\d+)$/i.exec(text);
+    if (repeated && repeated[1]) {
+      const repeat = parseCount(repeated[2], 'a repeat count');
+      const step = parseStitch(repeated[1].trim());
+      return {
+        kind: 'group',
+        text: `(${step.text}) x${repeat}`,
+        steps: [step],
+        repeat,
+        madePerRepeat: step.made,
+        made: step.made * repeat,
+        notes,
+      };
+    }
     const step = parseStitch(text);
     return { kind: 'single', text: step.text, step, made: step.made, notes };
   }

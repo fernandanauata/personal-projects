@@ -121,3 +121,29 @@ test('Empty input gives no rounds and no errors', () => {
   assert.deepEqual(parsePattern(''), { rounds: [], errors: [] });
   assert.deepEqual(parsePattern('\n  \n'), { rounds: [], errors: [] });
 });
+
+test('A single stitch with x N is one checkbox per repeat', () => {
+  const [round] = parsePattern('R2: inc x6 = 12').rounds;
+  assert.equal(round.checkboxes.length, 6);
+  assert.deepEqual(round.checkboxes.map((box) => box.made), [2, 2, 2, 2, 2, 2]);
+  assert.equal(round.checkboxes[5].end, 12);
+  assert.equal(round.items[0].kind, 'group');
+  assert.equal(round.items[0].text, '(inc) x6');
+  assert.equal(round.total, 12);
+});
+
+test('x N after a single stitch works with counts, loops, other symbols and neighbors', () => {
+  assert.equal(parsePattern('R1: 2 sc x3 = 6').rounds[0].checkboxes.length, 3);
+  assert.equal(parsePattern('R1: sc FLO x4 = 4').rounds[0].items[0].steps[0].loop, 'FLO');
+  assert.equal(parsePattern('R1: inc×3 = 6').rounds[0].total, 6);
+  const [round] = parsePattern('R1: 2 sc, inc x2, sc = 7').rounds;
+  assert.deepEqual(round.checkboxes.map((box) => box.end), [2, 4, 6, 7]);
+});
+
+test('x N after a single stitch reports bad repeats and totals', () => {
+  assert.deepEqual(parsePattern('R2: inc x6 = 10').errors.map((e) => e.message), ['Line 1: adds up to 12, not 10']);
+  assert.deepEqual(parsePattern('R2: inc x0').errors.map((e) => e.message), [
+    'Line 1: a repeat count must be between 1 and 999',
+  ]);
+  assert.deepEqual(parsePattern('R2: hdcinc x6').errors.map((e) => e.message), ['Line 1: unknown stitch hdcinc']);
+});
