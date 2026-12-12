@@ -16,7 +16,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>1b · Offline install</td><td>Complete</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1c · MVP screens</td><td>Complete</td><td>18,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1d · Usability iteration</td><td>Pass complete, device retest pending</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>F1 · Reliable updates</td><td>Built, deploy and iPhone check pending</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>F1 · Reliable updates</td><td>Deployed, iPhone check pending</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C1 to C5 · Round checklist</td><td>Planned</td><td>51,000 context tokens across five sessions</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
@@ -191,7 +191,7 @@ Planned December 11, 2026 from field test findings. No app code changed.
 
 All 20 tests passed, including a new one for waiting on saves and reporting a newer database version. TypeScript checking and the production build passed. The in app browser cannot register service workers, so a scripted Chromium served three builds at the Pages path. The deployed build switched to the new one after one reload. A third build showed the bar, a stitch tapped just before Reload was kept, and the round 23 project, Undo, and an offline reload all held. One early run timed out waiting for the new worker. A debug run and the rerun passed. Actual context growth was unavailable.
 
-After deploying, the user checks on iPhone that Settings shows the deployed commit and that a new project can start at round 23. Phones on the old build should switch after one or two reloads.
+GitHub Pages deployed `7008d19`, and the live worker and bundle include the fix and that build ID. [Deployment run](https://github.com/fernandanauata/personal%2Dprojects/actions/runs/48907437601) Next, the user checks on iPhone that Settings shows the deployed commit and that a new project can start at round 23. Phones on the old build should switch after one or two reloads.
 
 ### Round checklist decisions
 
