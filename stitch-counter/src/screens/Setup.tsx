@@ -1,16 +1,15 @@
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type { Project } from '../backup.ts';
 import { isPositiveInteger } from '../counter.ts';
 import type { CounterSettings } from '../counter.ts';
 import { parsePattern } from '../pattern.ts';
-import type { PatternError } from '../pattern.ts';
+import { previewRows, summarizePattern } from '../patternPreview.ts';
 
 interface Props {
   project: Project;
   save: (name: string, notes: string, settings: CounterSettings) => Promise<void>;
 }
 
-// Plain pattern box for now. C3 adds the parsed preview.
 export function Setup({ project, save }: Props) {
   const [name, setName] = useState(project.name);
   const [notes, setNotes] = useState(project.notes);
@@ -18,7 +17,9 @@ export function Setup({ project, save }: Props) {
   const [autoAdvance, setAutoAdvance] = useState(project.settings.autoAdvance);
   const [source, setSource] = useState(project.settings.pattern?.source ?? '');
   const [error, setError] = useState('');
-  const [patternErrors, setPatternErrors] = useState<PatternError[]>([]);
+  // Parsing is cheap (input is capped at 20,000 characters), so check on every edit.
+  const parsed = useMemo(() => parsePattern(source), [source]);
+  const rows = useMemo(() => previewRows(parsed.rounds), [parsed]);
   const [saving, setSaving] = useState(false);
 
   async function submit() {
@@ -26,8 +27,6 @@ export function Setup({ project, save }: Props) {
       setError('Enter a project name and a positive whole number for the default target.');
       return;
     }
-    const parsed = parsePattern(source);
-    setPatternErrors(parsed.errors);
     if (parsed.errors.length) {
       setError('Fix the pattern lines below. Nothing was saved.');
       return;
@@ -52,10 +51,25 @@ export function Setup({ project, save }: Props) {
       <label>Default stitch target<input type="number" min="1" required value={defaultTarget}
         onInput={(event) => setDefaultTarget(event.currentTarget.value)} /></label>
       <label>Pattern lines <span class="muted">(optional)</span>
-        <textarea rows={8} value={source} placeholder="R7: (5 sc, inc) x6 = 42"
+        <textarea rows={8} spellcheck={false} value={source} placeholder="R7: (5 sc, inc) x6 = 42"
           onInput={(event) => setSource(event.currentTarget.value)} />
       </label>
-      {patternErrors.length > 0 && <ul role="alert">{patternErrors.map((entry) => <li key={entry.message}>{entry.message}</li>)}</ul>}
+      {parsed.errors.length > 0 && <section aria-labelledby="pattern-errors">
+        <h2 id="pattern-errors">{parsed.errors.length === 1 ? '1 line to fix' : `${parsed.errors.length} lines to fix`}</h2>
+        <ul class="errors">{parsed.errors.map((entry, index) => <li key={index}>
+          <strong>{entry.message}</strong>{entry.text && <code>{entry.text}</code>}
+        </li>)}</ul>
+      </section>}
+      {source.trim() && <section aria-labelledby="pattern-preview">
+        <h2 id="pattern-preview">Preview</h2>
+        <p class="muted">{parsed.errors.length ? 'Lines that read correctly so far. ' : ''}{summarizePattern(parsed.rounds)}</p>
+        {rows.length > 0 && <table class="preview">
+          <thead><tr><th scope="col">Round</th><th scope="col">Groups</th><th scope="col">Stitches</th></tr></thead>
+          <tbody>{rows.map((row, index) => <tr key={index}>
+            <th scope="row">{row.label}{row.inMR && ' in MR'}</th><td>{row.groups}</td><td>{row.total}</td>
+          </tr>)}</tbody>
+        </table>}
+      </section>}
       <label class="toggle"><input type="checkbox" checked={autoAdvance}
         onChange={(event) => setAutoAdvance(event.currentTarget.checked)} /> Auto advance</label>
       <label>Notes <span class="muted">(optional)</span><textarea rows={4} value={notes}

@@ -19,7 +19,8 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>F1 · Reliable updates</td><td>Complete, iPhone check passed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C1 · Pattern parser</td><td>Complete</td><td>9,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C2 · Data model and migration</td><td>Complete, not deployed</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>C3 to C5 · Round checklist</td><td>Planned</td><td>30,000 context tokens across three sessions</td><td>Pending</td></tr>
+<tr><td>C3 · Setup paste</td><td>Complete, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>C4 to C5 · Round checklist</td><td>Planned</td><td>20,000 context tokens across two sessions</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -275,9 +276,33 @@ All 73 tests passed, with 9 new or rewritten for C2. They cover the fixtures, Un
 
 Touch `src/counter.ts`, `src/storage.ts`, `src/backup.ts`, and tests. Estimate 12,000 context tokens. Move the counter state to version 2 with `settings.pattern` holding the parsed rounds and the source text. Add `checkGroup`, take the target from the pattern, and auto advance pattern rounds. Upgrade IndexedDB to schema 3 inside the upgrade transaction, migrating guides and round targets. Export backup version 2 and keep importing version 1. Verify the existing project keeps its position and Undo, Undo after the last group returns to that group's start, pattern edits never move the position, and an aborted upgrade leaves data intact.
 
+### Decisions on C2 open questions
+
+Recorded December 11, 2026.
+
+* **Crest hdc lines.** Fixed in the user's converter prompt, so the source text now reads `R6: 11 hdc, sc = 12`. No parser change.
+* **`ch` and `sl st`.** They stay in notes. There are no zero stitch steps.
+* **One pattern section per project.** Each piece (Body, Legs, Crest) is pasted into its own project. "Parts within a project", including "make N copies" for pieces like Eyes (Make 2) or Claws (Make 6), is now in [future features](future%2Dfeatures.md).
+* **Migration gate.** Before the first push after C4, the schema 3 migration must be tested with the user's real version 1 JSON backup. The user supplies the file then. Do not push or deploy until that passes.
+
 ### Session C3 · Setup paste
 
 Touch `src/screens/Setup.tsx` and related tests. Estimate 10,000 context tokens. Replace the per round rows with one pattern text area, a parsed preview (round, groups, total), and the error list. Keep the name, default target, auto advance, and notes. Save everything in one transaction.
+
+### Session C3 result
+
+Setup now has one Pattern lines box with a live preview and error list. It re parses on every edit, which is cheap under the 20,000 character cap. The preview shows one row per source line (a range such as R8 to R12 is one row) with round, groups and stitches, plus a summary such as "45 rounds from 32 lines, 2223 stitches in all." `R1 in MR` is marked. While errors remain, each shows its message and the source line, and the preview says it covers only the lines that read correctly so far. Save with errors shows "Fix the pattern lines below. Nothing was saved." and writes nothing. Name, default target, auto advance, notes and pattern still save through the one existing `setup` action, so they stay in one transaction. New files are `src/patternPreview.ts` (pure `previewRows` and `summarizePattern`, added to the typecheck script) and `tests/patternPreview.test.mjs`.
+
+**Real pattern run (Monster Squig, from outside the repo, not copied or committed).** Body (45 rounds from 32 lines), Legs (27 rounds) and Crest Largest Thorns (6 rounds) each parse with no errors, checked in a script and pasted one at a time into the Setup preview in a browser. Body R28 shows 8 groups and 60 stitches. The Crest R6 line `11 hdc, sc = 12` parses now that the source is fixed. Nothing failed. A deliberately broken paste listed all three errors with line numbers and text, and the earlier valid lines still previewed.
+
+All 76 tests passed, with 3 new. TypeScript checking and the production build passed. In the browser, a project saved the Crest pattern, and after a reload Setup showed the same six lines and Counter showed R1 with "0 of 1 groups done". There were no console errors. Actual context growth was unavailable. Nothing was deployed or pushed.
+
+**Decisions on ambiguous points.**
+
+* Paste a section's lines only. A markdown code fence or a heading is an error, by design. Copying from a rendered code block leaves the fences out.
+* Save stays enabled with errors so the click explains why nothing saved. The live list already shows the errors.
+* The preview lists stitches per round and groups per round, not a running total, to match the checklist in C4.
+* Unsaved edits are lost when leaving Setup, as before. No warning was added.
 
 ### Session C4 · Counter checklist
 
@@ -296,4 +321,4 @@ Use the strongest model to review C1 to C5, then try a real amigurumi pattern on
 
 ### Results
 
-C1 and its x N follow up are built. C2 is built and committed locally, not pushed. The F1 iPhone check passed. The next step is C3, after the user answers the open question about `ch` and `sl st` and whether to fix the five Crest lines in the source text.
+C1, its x N follow up, C2 and C3 are built and committed locally, not pushed. The F1 iPhone check passed. The next step is C4. Pushing waits until C4 is done and the migration gate above passes with the user's real version 1 backup.
