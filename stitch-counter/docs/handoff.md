@@ -380,3 +380,41 @@ Patterns pasted from other sources often end a line with the total in parenthese
 ### Accessibility review
 
 `ACCESSIBILITY_REVIEW.md` in this folder holds a read only review against the ten usability heuristics and WCAG 2.2 AA: 20 findings, a table of in between states, and a manual VoiceOver and keyboard checklist. axe was not run because Playwright and axe are not installed, and nothing was installed without asking. No app code changed. Top items are focus lost after each checklist tap, missing or silent saving, importing and exporting states, silent pattern errors, and lost focus after Delete or Archive. The review file went to the app folder, not the parent repo root, because that root holds other projects. Next step is for the user to choose which findings to fix. All 82 tests passed.
+
+### Accessibility fixes, in batches
+
+Source: `ACCESSIBILITY_REVIEW.md` (finding IDs such as A5 refer to it). Each batch is one change set that stops for the user's review before the next starts. Ask before committing, per `AGENTS.md`. The user runs axe DevTools by hand, so install neither Playwright nor axe.
+
+**Batch 1 · Data loss. Done and committed.** The create project form stays open with its values until the save succeeds. A failure shows inline in the form: "Could not create the project. Nothing was added. Your entries are still here, so you can try again." While saving, Create and Cancel use `aria-disabled` with a click guard instead of `disabled`, so focus stays where it was. After a failure, focus stays on Create when it was clicked, or on the field when Enter was pressed, and the error is a `role="alert"`. Focus is not moved to the error. Setup tells the app when it has unsaved edits (`onDirtyChange`, a ref in `src/main.tsx`). Leaving Setup through the nav asks "Leave Setup? Your unsaved changes will be lost." Closing the tab and the update Reload button show the browser's own prompt. An edit counts only if saving would store something different, so extra spaces on the name do not count, and neither does text with no readable rounds (see batch 3, which changes that).
+
+Checked in a browser: a forced write failure kept the form, the values and focus, and a retry created the project. A clean Setup left without asking. A dirty one asked, Cancel stayed, OK left and discarded, and saving cleared the warning. Not exercised: clicking Cancel or Create twice during a slow save, because a forced failure resolves too fast. The guard is two lines in `src/screens/Projects.tsx`. 82 tests, TypeScript checking and the build passed. The app has no UI test harness, so these checks were manual.
+
+**Batch 2 · Shared announcer. Next.** Add one persistent polite live region, mounted once at app start in `src/main.tsx` and always present, plus an `announce(message)` helper. Do not create live regions on demand, since the review found that text inserted with the region is often not spoken (A1). Use it for:
+
+* Setup save: "Saving setup" then "Setup saved". Clear the "Setup saved." notice on the next edit, since it currently stays after more changes (A4).
+* Import (working, done, failure) and export ("Backup downloaded as crochet-counter-backup.json", or the failure).
+* The update banner appearing, and a pending state for its Reload button.
+* Delete and archive (and ideally duplicate and rename), such as "Deleted Squig body".
+* The create project failure from batch 1, announced through the same announcer, as well as shown inline.
+
+**Batch 3 · Pattern errors. After batch 2.** In `src/screens/Setup.tsx` and the `pattern.ts` messages:
+
+* Link the error list to the textarea with `aria-describedby` and set `aria-invalid`.
+* Announce the error count through the announcer when the count changes, not on every keystroke.
+* Rewrite "can't read X" so it says the expected format, for example that a total is written `= 6` or `(6)`, and that a repeat is `x6`. Keep the messages free of dashes.
+* Fix "Fix the pattern lines below": the list is above the alert. Consider moving focus to the error heading on a failed Save.
+* Unreadable pattern text must block Save with an error. Batch 1 currently treats text with no readable rounds as not unsaved, and Save drops it. After this batch that text must count as unsaved again, so leaving Setup warns.
+
+**On hold.**
+
+* **Count announcements (A6).** The user decides what should be spoken. Open: whether the live count should include the round, whether checking a group announces "Group 3 of 6 done", and whether every tap speaks or only changes of round.
+* **Checklist focus (A5).** The user tests it in a browser first. The suspicion is that the pressed group becomes `disabled`, so focus is lost. Likely fixes are `aria-disabled`, or moving focus to the next group. Do not change it until the user reports what happens.
+* **Playwright and axe.** Not installed. The user runs axe DevTools by hand and may paste results.
+
+**Not scheduled.** A7 (errors shown at the top of the page, far from the control), A10 focus after Delete and Archive (batch 2 only announces them), A11 per screen titles and focus, A12 button names per project, A13 Reload button on the load failure, A14 persistent format hint for pattern lines, A15 to A17 and A19 contrast, current screen cue and nav reflow, A18 checkbox role hint, A20 nav landmark. Ask which to take next.
+
+**Open questions for the user.**
+
+* What should be spoken for counts (see On hold)?
+* After batch 2, should delete and archive also move focus, for example to the next project or the heading?
+* Should Setup keep a draft instead of only warning on leave?

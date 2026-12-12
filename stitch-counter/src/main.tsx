@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { validateBackup } from './backup.ts';
 import type { Backup, Preferences, Project } from './backup.ts';
 import { Counter } from './screens/Counter.tsx';
@@ -57,7 +57,12 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
 
   const page = !project && (requestedPage === 'Counter' || requestedPage === 'Setup') ? 'Projects' : requestedPage;
 
+  // Setup reports unsaved edits here so leaving the screen can ask first.
+  const setupDirty = useRef(false);
+
   function navigate(next: Page) {
+    if (next !== page && setupDirty.current && !window.confirm('Leave Setup? Your unsaved changes will be lost.')) return;
+    setupDirty.current = false;
     setPage(next);
     setCue(undefined);
     setNotice('');
@@ -87,14 +92,16 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     navigate('Counter');
   }
 
-  async function create(name: string, startingRound: number) {
+  /** Resolves to null on success, or the message to show beside the form. */
+  async function create(name: string, startingRound: number): Promise<string | null> {
     setError('');
     try {
       const newProject = await createProject(db, name, startingRound);
       apply(newProject);
       open(newProject.counterId);
+      return null;
     } catch {
-      setError('Could not create the project.');
+      return 'Could not create the project. Nothing was added. Your entries are still here, so you can try again.';
     }
   }
 
@@ -163,7 +170,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     </nav>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {page === 'Projects' && <Projects projects={projects} open={open} create={(name, startingRound) => void create(name, startingRound)}
+    {page === 'Projects' && <Projects projects={projects} open={open} create={create}
       rename={(id, name) => void save(id, { type: 'rename', name })}
       duplicate={(id) => void save(id, { type: 'duplicate' })}
       archive={(id, archived) => void save(id, { type: 'archive', archived })}
@@ -177,7 +184,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
         if (action.type === 'add' || action.type === 'addBatch' || action.type === 'checkGroup') setTick((value) => value + 1);
         return true;
       }} />}
-    {page === 'Setup' && project && <Setup key={project.counterId} project={project} save={async (name, notes, settings) => {
+    {page === 'Setup' && project && <Setup key={project.counterId} project={project} onDirtyChange={(dirty) => { setupDirty.current = dirty; }} save={async (name, notes, settings) => {
       if (await save(project.counterId, { type: 'setup', name, notes, settings })) setNotice('Setup saved.');
     }} />}
     {page === 'Settings' && <Settings preferences={preferences} busy={busy}

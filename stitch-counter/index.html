@@ -17,6 +17,7 @@
       button, input, textarea { font: inherit; min-height: 2.75rem; box-sizing: border-box; }
       button { padding-inline: 0.65rem; border: 1px solid GrayText; border-radius: 0.5rem; touch-action: manipulation; }
       button:enabled { cursor: pointer; }
+      button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
       .update { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
       .build { color: GrayText; }
       .add, .primary, nav [aria-current] { background: #503872; border-color: #503872; color: white; }

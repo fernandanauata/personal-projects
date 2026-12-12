@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Project } from '../backup.ts';
 import { isPositiveInteger } from '../counter.ts';
 import type { CounterSettings } from '../counter.ts';
@@ -7,10 +7,12 @@ import { previewRows, summarizePattern } from '../patternPreview.ts';
 
 interface Props {
   project: Project;
+  /** Called whenever the form starts or stops differing from the saved project. */
+  onDirtyChange: (dirty: boolean) => void;
   save: (name: string, notes: string, settings: CounterSettings) => Promise<void>;
 }
 
-export function Setup({ project, save }: Props) {
+export function Setup({ project, onDirtyChange, save }: Props) {
   const [name, setName] = useState(project.name);
   const [notes, setNotes] = useState(project.notes);
   const [defaultTarget, setDefaultTarget] = useState(String(project.settings.defaultTarget));
@@ -21,6 +23,23 @@ export function Setup({ project, save }: Props) {
   const parsed = useMemo(() => parsePattern(source), [source]);
   const rows = useMemo(() => previewRows(parsed.rounds), [parsed]);
   const [saving, setSaving] = useState(false);
+
+  // Compare with what saving would store: a trimmed name, and no source when no round parses.
+  const dirty = name.trim() !== project.name
+    || notes !== project.notes
+    || Number(defaultTarget) !== project.settings.defaultTarget
+    || autoAdvance !== project.settings.autoAdvance
+    || (parsed.rounds.length ? source : '') !== (project.settings.pattern?.source ?? '');
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    if (!dirty) return;
+    // Also covers closing the tab and the Reload button, where the browser shows its own prompt.
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  useEffect(() => () => onDirtyChange(false), []);
 
   async function submit() {
     if (!name.trim() || !isPositiveInteger(Number(defaultTarget))) {
