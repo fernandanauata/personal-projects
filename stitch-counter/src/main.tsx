@@ -1,14 +1,47 @@
 import { render } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { validateBackup } from './backup.ts';
 import type { Backup, Preferences, Project } from './backup.ts';
 import { Counter } from './screens/Counter.tsx';
 import { Projects } from './screens/Projects.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Setup } from './screens/Setup.tsx';
-import { createProject, loadBackup, openCounterStorage, replaceBackup, savePreference, saveProjectAction } from './storage.ts';
+import { createProject, loadBackup, openCounterStorage, replaceBackup, savePreference, saveProjectAction, whenWritesSettle } from './storage.ts';
+import { watchForUpdates } from './update.ts';
 
 type Page = 'Projects' | 'Counter' | 'Setup' | 'Settings';
+type Banner = 'update' | 'stale' | null;
+
+let banner: Banner = null;
+const bannerListeners = new Set<(next: Banner) => void>();
+
+function showBanner(next: Exclude<Banner, null>) {
+  // A closed database outranks an update notice: both need a reload, but saving no longer works.
+  if (banner === 'stale') return;
+  banner = next;
+  bannerListeners.forEach((listener) => listener(next));
+}
+
+let reloading = false;
+async function reloadWhenSaved() {
+  if (reloading) return;
+  reloading = true;
+  await whenWritesSettle();
+  location.reload();
+}
+
+function UpdateBanner() {
+  const [current, setCurrent] = useState(banner);
+  useEffect(() => {
+    bannerListeners.add(setCurrent);
+    return () => void bannerListeners.delete(setCurrent);
+  }, []);
+  if (!current) return null;
+  return <p role="status" class="update">
+    {current === 'update' ? 'Update ready.' : 'A newer version is open. Reload to continue.'}
+    <button class="primary" onClick={() => void reloadWhenSaved()}>Reload</button>
+  </p>;
+}
 
 function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
   const [projects, setProjects] = useState(initial.projects);
@@ -120,6 +153,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
   }
 
   return <main>
+    <UpdateBanner />
     <nav aria-label="Screens">
       {(['Projects', 'Counter', 'Setup', 'Settings'] as const).map((item) =>
         <button key={item} aria-current={item === page ? 'page' : undefined}
@@ -156,7 +190,7 @@ const app = document.getElementById('app')!;
 render(<p role="status">Loading counter…</p>, app);
 
 async function start() {
-  const db = await openCounterStorage();
+  const db = await openCounterStorage(indexedDB, () => showBanner('stale'));
   const initial = await loadBackup(db);
   render(<App db={db} initial={initial} />, app);
 }
@@ -165,8 +199,4 @@ void start().catch(() => {
   render(<p role="alert">Could not load the saved projects. Reload the page to try again.</p>, app);
 });
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((error) => {
-    console.error('Could not enable offline use', error);
-  });
-}
+if (import.meta.env.PROD) watchForUpdates(`${import.meta.env.BASE_URL}sw.js`, () => showBanner('update'));

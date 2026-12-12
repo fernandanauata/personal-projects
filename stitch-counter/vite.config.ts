@@ -1,11 +1,21 @@
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+
+function buildId() {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    return 'local';
+  }
+}
 
 const jsx = { runtime: 'automatic', importSource: 'preact' } as const;
 
 export default defineConfig({
   base: '/personal-projects/stitch-counter/',
+  define: { __BUILD_ID__: JSON.stringify(buildId()) },
   oxc: { jsx },
   optimizeDeps: {
     rolldownOptions: { transform: { jsx } },

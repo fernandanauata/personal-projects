@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import {
-  createProject, databaseName, loadBackup, openCounterStorage, replaceBackup, savePreference, saveProjectAction,
+  createProject, databaseName, loadBackup, openCounterStorage, replaceBackup, savePreference, saveProjectAction, whenWritesSettle,
 } from '../src/storage.ts';
 import { createCounter, transition } from '../src/counter.ts';
 
@@ -214,4 +214,26 @@ test('starts at a chosen round and persists instructions and repeat Undo', async
   const undone = await saveProjectAction(db, counterId, { type: 'undo' });
   assert.deepEqual(undone.project.position, { round: 25, count: 60 });
   db.close();
+});
+
+test('waits for open writes before an update reload and reports a newer database version', async () => {
+  const factory = new IDBFactory();
+  let stale = false;
+  const db = await openCounterStorage(factory, () => { stale = true; });
+  const { counterId } = await createProject(db, 'Update project');
+  await whenWritesSettle();
+
+  const order = [];
+  const write = saveProjectAction(db, counterId, { type: 'add' }).then(() => order.push('saved'));
+  await whenWritesSettle().then(() => order.push('settled'));
+  await write;
+  assert.deepEqual(order, ['saved', 'settled']);
+
+  const newer = await new Promise((resolve, reject) => {
+    const request = factory.open(databaseName, 99);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  assert.equal(stale, true);
+  newer.close();
 });

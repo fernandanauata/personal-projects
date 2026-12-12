@@ -16,7 +16,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>1b · Offline install</td><td>Complete</td><td>11,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1c · MVP screens</td><td>Complete</td><td>18,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>1d · Usability iteration</td><td>Pass complete, device retest pending</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>F1 · Reliable updates</td><td>Planned</td><td>10,000 context tokens</td><td>Pending</td></tr>
+<tr><td>F1 · Reliable updates</td><td>Built, deploy and iPhone check pending</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C1 to C5 · Round checklist</td><td>Planned</td><td>51,000 context tokens across five sessions</td><td>Pending</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
@@ -185,36 +185,31 @@ Planned December 11, 2026 from field test findings. No app code changed.
 
 **Bug.** Regular Safari keeps showing an old build while a private window shows the latest.
 
-* **High confidence, inference from `src/sw.js`.** The worker serves the shell cache first and never calls `skipWaiting`. A new worker waits until every tab and the Home Screen app have closed, which rarely happens on iPhone, so the old shell keeps loading. A private window has no worker, so it shows the latest build.
+* **High confidence, inference from `src/sw.js`.** The worker serves the cached shell first and never calls `skipWaiting`, so a new worker waits until every tab and the Home Screen app close, which rarely happens on iPhone.
 
-Touch `src/sw.js`, `src/main.tsx`, a new `src/update.ts`, `src/storage.ts`, `src/screens/Settings.tsx`, and `vite.config.ts`. Estimate 10,000 context tokens.
+**Result, December 11, 2026.** The worker now calls `skipWaiting` after caching a new build and still serves the cache first offline. `src/update.ts` registers with `updateViaCache: 'none'` and checks again whenever the app returns to the foreground. When a new worker replaces an existing one, an "Update ready" bar offers Reload, which waits for open saves to finish. A newer database version now shows "A newer version is open. Reload to continue." instead of failing silently. Settings shows the build commit, such as "Build bef997c".
 
-1. Register with `updateViaCache: 'none'` and call `registration.update()` at launch and whenever the page returns to the foreground.
-2. In the worker, call `skipWaiting` during install, keep `clients.claim`, and keep cache first serving for offline use. Activation still deletes only this app's shell caches and never touches IndexedDB.
-3. When `controllerchange` fires on a page that already had a controller, show a bar that says "Update ready" with a Reload button. Reload waits until the save queue is idle and reloads only once.
-4. Handle `versionchange` on the database. Instead of closing silently and failing the next save, show "A newer version is open. Reload to continue." This matters before the schema 3 upgrade in C2.
-5. Inject a short build ID and show it in Settings so a device can confirm which build it runs.
+All 20 tests passed, including a new one for waiting on saves and reporting a newer database version. TypeScript checking and the production build passed. The in app browser cannot register service workers, so a scripted Chromium served three builds at the Pages path. The deployed build switched to the new one after one reload. A third build showed the bar, a stitch tapped just before Reload was kept, and the round 23 project, Undo, and an offline reload all held. One early run timed out waiting for the new worker. A debug run and the rerun passed. Actual context growth was unavailable.
 
-Verify locally in Chromium at the Pages path: install build A, count, serve build B, return to the tab, see the bar, reload, and confirm the count, Undo, and preferences. Repeat offline. Phones already stuck on the old build pick up the fix after one or two reloads, because the new worker no longer waits. Checking Safari and the Home Screen app on iPhone is faster by hand.
+After deploying, the user checks on iPhone that Settings shows the deployed commit and that a new project can start at round 23. Phones on the old build should switch after one or two reloads.
 
 ### Round checklist decisions
 
-* **Format.** One round per line: `R7: (5 sc, inc) x6 = 42`. A range such as `R8 to R12: 42 sc = 42`, or the common hyphen form, makes identical rounds. Items are separated by commas. An item is an optional count and a stitch, or a group in parentheses followed by `x` and a number. Nesting is not allowed. The `= total` is optional, but a mismatch is an error. Text in square brackets at the end is a note, such as `[change color]`. A trailing `in MR` is allowed. Blank lines are skipped.
-* **Stitch output.** `sc`, `hdc`, `dc`, `tr`, and `st` make 1. `inc` makes 2. `dec`, `invdec`, and `sc2tog` make 1 from 2. An unknown stitch is an error on that line.
-* **Groups.** Each repetition of a parenthesized group is one checklist group, and each other item is one group. `R7` above shows six groups of 7 stitches.
+* **Format.** One round per line: `R7: (5 sc, inc) x6 = 42`. A range such as `R8 to R12: 42 sc = 42`, or the common hyphen form, makes identical rounds. Items are separated by commas, and plain stitches may come before and after a repeat, as in `R7: 2 sc, (5 sc, inc) x5, 3 sc, inc = 42`. An item is an optional count and a stitch, or a group in parentheses followed by `x` and a number. Nesting is not allowed. The `= total` is optional, but a mismatch is an error. Text in square brackets is a note, such as a color change `[change to pink]`. A trailing `in MR` is allowed. Blank lines are skipped.
+* **Stitch output.** The total counts stitches made. `sc`, `hdc`, `dc`, `tr`, and `st` make 1. `inc` makes 2. `dec`, `invdec`, and `sc2tog` make 1 from 2. `FLO` and `BLO` mark the loop, as in `6 sc FLO`, and leave the count unchanged. An unknown stitch is an error on that line.
+* **Groups.** One checkbox is one repeat of a group, so `(5 sc, inc) x6` gives 6 checkboxes of 7 stitches. Each item outside a repeat is one checkbox, so the longer `R7` gives 8.
 * **Validation.** List every error with its line number and text, such as "Line 4: unknown stitch hdcinc" or "Line 6: adds up to 40, not 42". Rounds must not overlap. Nothing saves while errors remain.
 * **One counter, no parallel state.** The checklist is a view of the existing round and stitch position. Checking a group moves the count to the end of that group as one Undo step. A group counts as done when the count has reached its end. Add stitch and the batch control still work inside a group, and the group checks itself off when the count reaches its end. Only the current group can be checked. Unchecking is Undo.
 * **Completion.** A round with a pattern line uses its total as the target and always moves to the next round on completion, keeping the existing cue. Rounds without a line use the default target and the auto advance setting. After the last pattern round, Counter shows "Pattern complete" and continues as a plain counter.
-* **What gets replaced.** Pattern lines replace the per round targets, instructions, and repeats. The current `completeRepeat` becomes `checkGroup`. Existing guides migrate to equal groups, and plain round targets migrate to `N st` lines. In the [shaping plan](row%2Dcounting%2Dand%2Dshaping.md), sections 1 and 3 are superseded. Recurring row actions move to future features. The calculator in section 2 stays a later candidate, and its output should become pattern lines.
-* **Medium confidence, opinion.** Rows and rounds share the same position. A per project "Rows" label can come later if flat work needs it.
+* **What gets replaced.** Pattern lines replace the per round targets, instructions, and repeats. The current `completeRepeat` becomes `checkGroup`. Existing guides migrate to equal groups, and plain round targets migrate to `N st` lines. This supersedes sections 1 and 3 of the [shaping plan](row%2Dcounting%2Dand%2Dshaping.md). Its calculator stays a later candidate that outputs pattern lines.
 
 ### Session C1 · Pattern parser
 
-Touch a new `src/pattern.ts`, `tests/pattern.test.mjs`, and `tests/pattern.json`. Pure functions only, with no UI or storage. Estimate 9,000 context tokens. Return parsed rounds with groups and totals, or errors with line numbers. Test the format examples, ranges, totals that do not match, unknown stitches, nesting, overlapping rounds, notes, `in MR`, and a size limit on input.
+Touch a new `src/pattern.ts`, `tests/pattern.test.mjs`, and `tests/pattern.json`. Pure functions only, with no UI or storage. Estimate 9,000 context tokens. Return parsed rounds with groups and totals, or errors with line numbers. Add a test for each of these: stitches before and after a repeat, `inc`, `dec`, `invdec`, `FLO`, `BLO`, a color change note, a total counted as stitches made, checkbox counts per repeat, ranges, totals that do not match, unknown stitches, nesting, overlapping rounds, `in MR`, and an input size limit.
 
 ### Session C2 · Data model and migration
 
-Touch `src/counter.ts`, `src/storage.ts`, `src/backup.ts`, and tests. Estimate 12,000 context tokens. Move the counter state to version 2 with `settings.pattern` holding the parsed rounds and the source text. Add `checkGroup`, take the target from the pattern, and auto advance pattern rounds. Upgrade IndexedDB to schema 3 inside the upgrade transaction, migrating guides and round targets. Export backup version 2 and keep importing version 1. Verify that the existing project keeps its position and Undo, one Undo after the last group returns to the start of that group, a pattern edit never moves the position, overage shows when the count exceeds a new total, and an aborted upgrade leaves version 2 data intact.
+Touch `src/counter.ts`, `src/storage.ts`, `src/backup.ts`, and tests. Estimate 12,000 context tokens. Move the counter state to version 2 with `settings.pattern` holding the parsed rounds and the source text. Add `checkGroup`, take the target from the pattern, and auto advance pattern rounds. Upgrade IndexedDB to schema 3 inside the upgrade transaction, migrating guides and round targets. Export backup version 2 and keep importing version 1. Verify the existing project keeps its position and Undo, Undo after the last group returns to that group's start, pattern edits never move the position, and an aborted upgrade leaves data intact.
 
 ### Session C3 · Setup paste
 
@@ -226,10 +221,10 @@ Touch `src/screens/Counter.tsx` and styles. Estimate 10,000 context tokens. Show
 
 ### Session C5 · Rounds list and resume
 
-Touch a new `src/screens/Rounds.tsx`, `src/main.tsx`, and `src/storage.ts`. Estimate 10,000 context tokens. List every pattern round marked done, current, or upcoming, scrolled to the current round, with the current round linking to Counter. Save the last opened project and page as preferences, and reopen them at launch and when returning to a project.
+Touch a new `src/screens/Rounds.tsx`, `src/main.tsx`, and `src/storage.ts`. Estimate 10,000 context tokens. List every pattern round marked done, current, or upcoming, scrolled to the current round, with the current round linking to Counter. Projects shows where each project stopped, such as "R23, stitch 14 of 42". Save the last opened project and page as preferences and reopen them at launch.
 
 * **High confidence, fact from `src/main.tsx`.** Launch always opens the first active project, not the last one used. Changing pages also clears the completion cue. Position is saved per project, so the round and count should already be correct.
-* **Open question.** The user's note on what "getting lost" meant was left blank. Confirm it before C5 so the fix matches what happened.
+* **Medium confidence, inference.** The field test ran on the old cached build, so "started at round 1" was likely the cache bug. F1 verification on iPhone confirms it.
 
 ### Session C6 · Review and field trial
 
@@ -237,4 +232,4 @@ Use the strongest model to review C1 to C5, then try a real amigurumi pattern on
 
 ### Results
 
-All 19 tests, TypeScript checking, and the production build passed. Actual context growth was unavailable. The next session is F1.
+Planning added the C1 parser cases, the C5 resume summary, and the F1 iPhone check. The next step is to deploy F1 and check it on iPhone, then start C1.

@@ -19,7 +19,7 @@ function legacyWakePreference() {
   }
 }
 
-export function openCounterStorage(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
+export function openCounterStorage(factory: IDBFactory = indexedDB, onVersionChange?: () => void): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = factory.open(databaseName, databaseVersion);
     request.onupgradeneeded = ({ oldVersion }) => {
@@ -44,10 +44,29 @@ export function openCounterStorage(factory: IDBFactory = indexedDB): Promise<IDB
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
-      db.onversionchange = () => db.close();
+      db.onversionchange = () => {
+        db.close();
+        onVersionChange?.();
+      };
       resolve(db);
     };
   });
+}
+
+let openWrites = 0;
+let idle: (() => void)[] = [];
+
+function settleWrite() {
+  openWrites -= 1;
+  if (openWrites > 0) return;
+  const waiting = idle;
+  idle = [];
+  waiting.forEach((resolve) => resolve());
+}
+
+/** Resolves once no write transaction is still open. */
+export function whenWritesSettle(): Promise<void> {
+  return openWrites === 0 ? Promise.resolve() : new Promise((resolve) => idle.push(resolve));
 }
 
 function transact<T>(
@@ -57,8 +76,17 @@ function transact<T>(
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(stores, mode);
     let result: T;
-    transaction.oncomplete = () => resolve(result);
-    transaction.onabort = () => reject(transaction.error ?? new Error('Database transaction aborted'));
+    const writing = mode === 'readwrite';
+    if (writing) openWrites += 1;
+    // Settle after resolving so a waiting reload runs behind the caller's own handling.
+    transaction.oncomplete = () => {
+      resolve(result);
+      if (writing) queueMicrotask(settleWrite);
+    };
+    transaction.onabort = () => {
+      reject(transaction.error ?? new Error('Database transaction aborted'));
+      if (writing) queueMicrotask(settleWrite);
+    };
     try {
       work(transaction, (value) => { result = value; });
     } catch (error) {
