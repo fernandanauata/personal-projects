@@ -376,3 +376,7 @@ C1, its x N follow up, C2, C3 and C4 are built and committed locally, not pushed
 ### Follow up · Total in parentheses
 
 Patterns pasted from other sources often end a line with the total in parentheses, as in `R2: (1sc, inc) *2 (6)`. The parser now reads a trailing `(6)` or `(6 sts)` the same as `= 6`, including a mismatch error, with notes or `in MR` before or after it. A parenthesis holding only a number is never a valid group, so there is no clash with groups, which still need `x N`. Using both `= 6` and `(6)` on one line is still an error. All 82 tests, TypeScript checking and the production build passed. Committed locally and not pushed, so the deployed app still shows the old error until the next push.
+
+### Accessibility review
+
+`ACCESSIBILITY_REVIEW.md` in this folder holds a read only review against the ten usability heuristics and WCAG 2.2 AA: 20 findings, a table of in between states, and a manual VoiceOver and keyboard checklist. axe was not run because Playwright and axe are not installed, and nothing was installed without asking. No app code changed. Top items are focus lost after each checklist tap, missing or silent saving, importing and exporting states, silent pattern errors, and lost focus after Delete or Archive. The review file went to the app folder, not the parent repo root, because that root holds other projects. Next step is for the user to choose which findings to fix. All 82 tests passed.
