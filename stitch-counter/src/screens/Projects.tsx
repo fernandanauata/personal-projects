@@ -48,7 +48,7 @@ export function Projects({ projects, notice, open, create, rename, duplicate, ar
     if (message.current) document.activeElement?.scrollIntoView({ block: 'nearest' });
   }, [notice, focusNext]);
   const anchored = projects.some(({ counterId }) => counterId === noticeAt);
-  const noticeLine = notice && <p class="notice" ref={message}>{notice}</p>;
+  const noticeLine = notice && <p class="notice success" ref={message}>{notice}</p>;
 
   async function removeFromList(project: Project, change: () => Promise<boolean>) {
     const ids = projects.filter(({ archived }) => archived === project.archived).map(({ counterId }) => counterId);

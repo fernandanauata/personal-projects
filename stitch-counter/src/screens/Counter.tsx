@@ -26,11 +26,19 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
   const { target, remaining, overage, patternRound, currentGroup, patternComplete } = getProgress(project);
 
   const boxes = patternRound?.checkboxes ?? [];
-  // Keep the current group visible inside the list without moving the page.
+  // Keep the current group in view by scrolling the list only, never the page. Focus stays put.
   useEffect(() => {
     const box = list.current;
     const current = box?.querySelector<HTMLElement>('[data-current]');
-    if (box && current) box.scrollTop = current.offsetTop - box.offsetTop - box.clientHeight / 2 + current.offsetHeight / 2;
+    if (!box || !current) return;
+    // The list is positioned, so offsetTop is measured inside it. The margin leaves room for the focus ring.
+    const margin = 5;
+    const start = current.offsetTop - margin;
+    const end = current.offsetTop + current.offsetHeight + margin;
+    // The nearest position that shows the whole group.
+    const top = Math.min(start, Math.max(box.scrollTop, end - box.clientHeight));
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.scrollTo({ top, behavior: still ? 'auto' : 'smooth' });
   }, [round, currentGroup]);
   const countingDone = remaining === 0;
   const [unchecked, setUnchecked] = useState('');
@@ -105,7 +113,7 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
       {/* Below the list, so it never covers or moves the focused group. */}
       {unchecked && <p class="muted">{unchecked}</p>}
     </section>}
-    {patternComplete && <p>Pattern complete</p>}
+    {patternComplete && <p class="success">Pattern complete</p>}
     <p class="cue" role="status">{completedRound !== null && `Round ${completedRound} complete`}</p>
     <button class="add" onClick={() => void add({ type: 'add' })}>
       <span key={tick} class={tick ? 'tap' : ''}>Add stitch</span>

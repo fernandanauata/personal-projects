@@ -110,7 +110,7 @@ export function Setup({ project, onDirtyChange, save }: Props) {
         <textarea ref={patternField} rows={8} spellcheck={false} value={source} placeholder="R7: (5 sc, inc) x6 = 42"
           onInput={(event) => setSource(event.currentTarget.value)} />
       </label>
-      {parsed.errors.length > 0 && <section aria-labelledby="pattern-errors">
+      {parsed.errors.length > 0 && <section class="error-list" aria-labelledby="pattern-errors">
         <h2 id="pattern-errors">{parsed.errors.length === 1 ? '1 line to fix' : `${parsed.errors.length} lines to fix`}</h2>
         <ul class="errors">{parsed.errors.map((entry, index) => <li key={index}>
           <strong>{entry.message}</strong>{entry.text && <code>{entry.text}</code>}

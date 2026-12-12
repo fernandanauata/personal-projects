@@ -207,7 +207,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     <span id="why-project" hidden>Open or create a project first.</span>
     {error && <p role="alert">{error}</p>}
     {/* Projects places its own message beside the project it is about. */}
-    {notice && page !== 'Projects' && <p class="notice">{notice}</p>}
+    {notice && page !== 'Projects' && <p class={busy ? 'notice' : 'notice success'}>{notice}</p>}
     {page === 'Projects' && <Projects projects={projects} notice={notice} open={open} create={create}
       rename={(id, name) => void act(id, { type: 'rename', name }, `Renamed to ${name.trim()}`)}
       duplicate={(id) => void act(id, { type: 'duplicate' }, `Duplicated ${nameOf(id)}`)}

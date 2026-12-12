@@ -183,7 +183,7 @@ The user prioritized a saved row counter with recurring actions and a calculator
 
 ## Version label
 
-Settings shows the version and short commit hash, such as "v1.4 · dbd7cd6". The version lives in `package.json`, and the label shows its major and minor numbers. Bump the minor version for each batch the user reviews. Bump the major version at each phase and reset the minor version to 0. The current build is v1.4, in Phase 1.
+Settings shows the version and short commit hash, such as "v1.4 · dbd7cd6". The version lives in `package.json`, and the label shows its major and minor numbers. Bump the minor version for each batch the user reviews. Bump the major version at each phase and reset the minor version to 0. The current build is v1.5, in Phase 1.
 
 ## Field test plan
 
@@ -521,6 +521,16 @@ Decided December 12, 2026. **Wait for the user's A5 checklist focus result on th
 All 84 tests, TypeScript checking and the production build passed. A browser pane run with scripted clicks checked the inactive attributes and reasons, the invalid field focus, checking and unchecking with focus kept, the importing state, and no console errors. Not checked: any screen reader, real keyboard use or a real iPhone. Actual context growth was unavailable. Approved and committed December 12, 2026, not pushed.
 
 **Held for the palette work.** Checked groups must not look inactive. They get a sage treatment plus a check mark, clearly different from the dashed inactive style.
+
+The [palette tokens](palette.md) were approved with changes and applied in v1.5. Approved after browser review on December 12, 2026.
+
+All 84 tests and the production build passed. Every ratio in the palette doc matched the CSS values. A browser pane run at phone width checked both modes, including focus on the current group, done and inactive groups, pattern errors and a success message. Not checked: a real iPhone. Actual context growth was unavailable.
+
+**Review changes.** The focus ring uses the text color. The checklist auto scroll from C4 never moved, because its calculation subtracted the list's page offset. It now sets the scroll position of the checklist only, so the page never moves, smooth unless reduced motion is set.
+
+**Next step.** Committed as two commits, not pushed. Next is count announcements, which will be v1.6.
+
+**App icons.** They stay purple. The user will redesign them in Figma later.
 
 ## Future feature: pattern import
 
