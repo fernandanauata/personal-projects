@@ -1,9 +1,12 @@
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Project } from '../backup.ts';
 import { getProgress, isPositiveInteger } from '../counter.ts';
 
 interface Props {
   projects: Project[];
+  /** The result of the last project action, already spoken by the announcer. */
+  notice: string;
   open: (id: string) => void;
   /** Resolves to null once the project is saved, or to an error message. */
   create: (name: string, startingRound: number) => Promise<string | null>;
@@ -14,7 +17,7 @@ interface Props {
   remove: (id: string) => Promise<boolean>;
 }
 
-export function Projects({ projects, open, create, rename, duplicate, archive, remove }: Props) {
+export function Projects({ projects, notice, open, create, rename, duplicate, archive, remove }: Props) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [startingRound, setStartingRound] = useState('1');
@@ -31,17 +34,32 @@ export function Projects({ projects, open, create, rename, duplicate, archive, r
     (headings.current.get(focusNext.id ?? '') ?? title.current)?.focus();
   }, [focusNext]);
 
+  // The message sits in the page flow above the project it is about, so it pushes content
+  // down and never covers anything, including the focused element.
+  const [noticeAt, setNoticeAt] = useState<string>();
+  const message = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    message.current?.scrollIntoView({ block: 'nearest' });
+    // The new line pushes content down, so bring the focused control back if it left the screen.
+    if (message.current) document.activeElement?.scrollIntoView({ block: 'nearest' });
+  }, [notice, focusNext]);
+  const anchored = projects.some(({ counterId }) => counterId === noticeAt);
+  const noticeLine = notice && <p class="notice" ref={message}>{notice}</p>;
+
   async function removeFromList(project: Project, change: () => Promise<boolean>) {
     const ids = projects.filter(({ archived }) => archived === project.archived).map(({ counterId }) => counterId);
     const index = ids.indexOf(project.counterId);
     const id = ids[index + 1] ?? ids[index - 1];
+    setNoticeAt(id);
     if (await change()) setFocusNext({ id });
   }
 
   function list(archived: boolean) {
     return projects.filter((project) => project.archived === archived).map((project) => {
       const id = project.counterId;
-      return <article key={id}>
+      return <Fragment key={id}>
+      {noticeAt === id && noticeLine}
+      <article>
         <h2 tabIndex={-1} ref={(element) => {
           if (element) headings.current.set(id, element);
           else headings.current.delete(id);
@@ -51,15 +69,21 @@ export function Projects({ projects, open, create, rename, duplicate, archive, r
           {!archived && <button onClick={() => open(id)}>Open counter</button>}
           <button onClick={() => {
             const name = window.prompt('Project name', project.name);
-            if (name?.trim()) rename(id, name);
+            if (!name?.trim()) return;
+            setNoticeAt(id);
+            rename(id, name);
           }}>Rename</button>
-          <button onClick={() => duplicate(id)}>Duplicate</button>
+          <button onClick={() => {
+            setNoticeAt(id);
+            duplicate(id);
+          }}>Duplicate</button>
           <button onClick={() => void removeFromList(project, () => archive(id, !archived))}>{archived ? 'Restore' : 'Archive'}</button>
           <button onClick={() => {
             if (window.confirm(`Delete “${project.name}” and its count history? This is permanent.`)) void removeFromList(project, () => remove(id));
           }}>Delete</button>
         </div>
-      </article>;
+      </article>
+      </Fragment>;
     });
   }
 
@@ -67,6 +91,7 @@ export function Projects({ projects, open, create, rename, duplicate, archive, r
   const archived = list(true);
   return <>
     <h1 tabIndex={-1} ref={title}>Projects</h1>
+    {!anchored && noticeLine}
     {creating ? <form class="stack" onSubmit={(event) => {
       event.preventDefault();
       if (pending) return;

@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" href="%BASE_URL%icons/counter-180.png" />
     <title>Crochet Counter</title>
     <style>
-      :root { font-family: system-ui, sans-serif; color-scheme: light dark; scroll-padding-top: 4rem; }
+      :root { font-family: system-ui, sans-serif; color-scheme: light dark; }
       main { max-width: 33rem; margin: auto; padding: 1rem; }
       nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; margin-bottom: 1.5rem; }
       h1, h2, p { margin-block: 0 0.75rem; overflow-wrap: anywhere; }
@@ -18,7 +18,7 @@
       button { padding-inline: 0.65rem; border: 1px solid GrayText; border-radius: 0.5rem; touch-action: manipulation; }
       button:enabled { cursor: pointer; }
       button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
-      .notice { position: sticky; top: 0; z-index: 1; padding: 0.5rem 0.75rem; background: Canvas; border: 1px solid GrayText; border-radius: 0.5rem; }
+      .notice { padding: 0.5rem 0.75rem; background: Canvas; border: 1px solid GrayText; border-radius: 0.5rem; }
       .update { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
       .build { color: GrayText; }
       .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

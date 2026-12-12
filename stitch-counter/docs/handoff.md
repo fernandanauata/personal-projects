@@ -449,11 +449,17 @@ Checked in a browser with scripted clicks: with a temporary 3 second delay (remo
 Built December 12, 2026 from the user's feedback after batch 2. Committed, not pushed.
 
 * **Ignore rule.** The repo root `.gitignore` now ignores `stitch-counter/pattern-samples/`. `git status --ignored` lists all five files as ignored, and none was ever tracked.
-* **Project actions.** Rename, duplicate, archive, restore and delete now show the spoken text in the on page message below the nav. The message stays pinned to the top of the screen when the list is scrolled, and clears on a screen change.
+* **Project actions.** Rename, duplicate, archive, restore and delete now show the spoken text in the on page message below the nav. The message clears on a screen change.
 * **Where "Setup saved." was.** At the top of the page, between the nav and the Setup heading, so usually out of view from the Save button. It is removed.
 * **Setup Save button.** It reads "Save changes" with unsaved edits, "Saving…" only after 500 ms, and "Saved ✓" with `aria-disabled` until the next edit. An untouched form still reads "Save setup". A failure shows "Couldn't save. Your changes are still here." under the button as an alert. The announcer says "Setup saved for [project name]", and "Saving setup" only for a slow save.
 
 All 83 tests, TypeScript checking and the production build passed. A browser pane run checked the button states with a held write and a forced write failure, the five project messages, and the pinned message and inline error at phone width. Not checked: any screen reader or a real iPhone. Actual context growth was unavailable. The next step is the user's review, then batch 3.
+
+### Message placement
+
+December 12, 2026. The pinned message could cover the focused element (WCAG 2.4.11), so nothing is pinned now. On Projects the message sits in the page flow directly above the project it is about, or under the Projects heading when that list empties, and pushes content down. It is scrolled into view if needed. Auto dismiss was rejected because a timed overlay still covers content while shown, and a phone has no hover to hold it open. Other screens keep the message below the nav.
+
+All 83 tests, TypeScript checking and the build passed. A browser pane run at phone width found the message and the focused control both on screen with no overlap after all five actions. Not checked: a screen reader or a real iPhone. Actual context growth was unavailable. Committed, not pushed.
 
 ## Future feature: pattern import
 

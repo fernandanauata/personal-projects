@@ -203,8 +203,9 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
       )}
     </nav>
     {error && <p role="alert">{error}</p>}
-    {notice && <p class="notice">{notice}</p>}
-    {page === 'Projects' && <Projects projects={projects} open={open} create={create}
+    {/* Projects places its own message beside the project it is about. */}
+    {notice && page !== 'Projects' && <p class="notice">{notice}</p>}
+    {page === 'Projects' && <Projects projects={projects} notice={notice} open={open} create={create}
       rename={(id, name) => void act(id, { type: 'rename', name }, `Renamed to ${name.trim()}`)}
       duplicate={(id) => void act(id, { type: 'duplicate' }, `Duplicated ${nameOf(id)}`)}
       archive={(id, archived) => act(id, { type: 'archive', archived }, `${archived ? 'Archived' : 'Restored'} ${nameOf(id)}`)}
