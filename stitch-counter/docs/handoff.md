@@ -21,7 +21,8 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>C2 · Data model and migration</td><td>Complete, not deployed</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C3 · Setup paste</td><td>Complete, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C4 · Counter checklist</td><td>Complete, not deployed, migration gate passed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>C5 · Rounds list and resume</td><td>Complete, not committed, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>C5 · Rounds list and resume</td><td>Committed as 648da7a, not pushed, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
+<tr><td>C6 · Review and field trial</td><td>Review complete, iPhone trial pending</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -395,9 +396,39 @@ All 97 tests (10 new in `tests/rounds.test.mjs`, three existing assertions updat
 
 Use the strongest model to review C1 to C5, then try a real amigurumi pattern on iPhone. Trying it while crocheting is faster by hand.
 
-### Results
+### Session C6 review result
 
-C1, its x N follow up, C2, C3 and C4 are built and committed locally, not pushed. The F1 iPhone check passed. The synthetic migration gate passed. The next step is C5. Before the first push, export a backup from the deployed app on the phone and keep it, then decide whether to push after C5 or now.
+Reviewed December 16, 2026 at `648da7a`, read only. No app code changed. Labels give confidence, then basis.
+
+1. **Medium severity. A quick double tap on the last stitch of the pattern goes one past it.** High, fact: run in a scratch script. `transition` stops `addBatch` and `checkGroup` once the last round is finished but not `add` (`src/counter.ts:114` to `134`). The second tap is sent before Add stitch is replaced, so the panel shows with "1 over target" and Undo needs two presses.
+2. **Medium. Finishing a round with a group check drops or misplaces focus.** High, fact from code, runtime not checked. Rows are keyed by index (`src/screens/Counter.tsx:104`), so after the round advances focus lands on an upcoming group of the new round, or on nothing when the new round has fewer groups or no pattern line.
+3. **Medium. Common amigurumi wording fails or gives a misleading message.** High that it fails, fact. Medium that real patterns use it, inference. `[sc, inc] x6` says "unknown stitch x6" because square brackets are notes. `in magic ring`, `into MR`, `sc 6`, `6 sc around`, `hdc2tog` and a period after `x6` all fail.
+4. **Medium. One record that cannot be upgraded blocks the whole app, with no way to export.** High, fact (`src/storage.ts:32` to `37`, `src/main.tsx:266`). Data stays safe, but the user cannot reach it. Opinion: keep the abort, but offer a raw export from the load error.
+5. **Low. A bad or unknown `lastPage` blocks loading and rejects a whole backup.** High, fact (`src/backup.ts:28`, `src/storage.ts:124`). Opinion: fall back to the defaults, since resume is a convenience, and future pages would otherwise make backups one way.
+6. **Low. Shared fixtures miss C4 and C5 behavior.** High, fact. `tests/transitions.json` has no last round, Keep counting, Undo from finished or invalid uncheck case. No fixture covers `roundRows`, `resumeText` or `resolveLaunch`. `tests/pattern.json` lacks Round and Rnd headers, skipped lines, and checkbox labels and repeat numbers.
+7. **Low. Stored rounds are checked shallowly.** High, fact (`src/backup.ts:94`). A hand edited backup with rounds missing `label` or `source` imports and shows "undefined".
+8. **Low, known.** Round changes and Undo across a round are still silent (A6, planned for v1.6), and moving from Rounds to Counter drops focus (A11).
+9. **Low, opinion.** Projects shows an extra round as "R7, stitch 0 of 24" with no "after the pattern" mark (`src/rounds.ts:36`).
+
+**Held up well.** Each count change and its Undo step save in one transaction. A failed save keeps the last saved state on screen. Import is checked in full before one atomic replace. Stale group taps are ignored. Migration keeps position and all 50 Undo steps, and the abort test covers a bad record.
+
+All 97 tests, TypeScript checking and the production build passed. Actual context growth was unavailable.
+
+**Field trial checklist, by hand on iPhone.** Export a backup first and keep it.
+
+1. Paste one piece of a real pattern into a new project. Note every line that fails and its message.
+2. Count a few stitches with Add stitch. Check that the count, the current group and "N of M st" agree.
+3. Check two groups, then Undo once. The count returns to the end of the first group.
+4. Uncheck an earlier group and read the "Groups N to M unchecked" message.
+5. Finish a round with a group check. Note where focus or the highlight ends up.
+6. Count through a round change, then Undo across it. You should be back on the earlier round, one stitch or one group before its end.
+7. Open Rounds. Done, current and upcoming should match the counter.
+8. On the last round, double tap the last stitch. Finding 1 predicts "1 over target" beside "Pattern complete". Note what you see.
+9. Undo, finish again, then press Keep counting and Undo back to the panel.
+10. Close the app fully, reopen it, and check the project, page and count. Check Projects shows where you stopped.
+11. Note any wording you had to edit by hand.
+
+**Next step.** The user runs the field trial. Then decide which findings to fix, with findings 1 and 2 first. Ask before committing this handoff update. C5 is one commit ahead of origin and not deployed.
 
 ### Follow up · Total in parentheses
 
