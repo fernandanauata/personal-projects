@@ -210,7 +210,7 @@ GitHub Pages deployed `7008d19`, and the live worker and bundle include the fix 
 * **Groups.** One checkbox is one repeat of a group, so `(5 sc, inc) x6` gives 6 checkboxes of 7 stitches. Each item outside a repeat is one checkbox, so the longer `R7` gives 8.
 * **Validation.** List every error with its line number and text, such as "Line 4: unknown stitch hdcinc" or "Line 6: adds up to 40, not 42". Rounds must not overlap. Nothing saves while errors remain.
 * **One counter, no parallel state.** The checklist is a view of the existing round and stitch position. Checking a group moves the count to the end of that group as one Undo step. A group counts as done when the count has reached its end. Add stitch and the batch control still work inside a group, and the group checks itself off when the count reaches its end. Only the current group can be checked. Unchecking is Undo.
-* **Completion.** A round with a pattern line uses its total as the target and always moves to the next round on completion, keeping the existing cue. Rounds without a line use the default target and the auto advance setting. After the last pattern round, Counter shows "Pattern complete" and continues as a plain counter.
+* **Completion.** A round with a pattern line uses its total as the target and always moves to the next round on completion, keeping the existing cue. Rounds without a line use the default target and the auto advance setting. Finishing the last pattern round stays on that round and shows "Pattern complete" in place of Add stitch (changed December 16, 2026, see Pattern complete stays put).
 * **What gets replaced.** Pattern lines replace the per round targets, instructions, and repeats. The current `completeRepeat` becomes `checkGroup`. Existing guides migrate to equal groups, and plain round targets migrate to `N st` lines. This supersedes sections 1 and 3 of the [shaping plan](row%2Dcounting%2Dand%2Dshaping.md). Its calculator stays a later candidate that outputs pattern lines.
 
 ### Session C1 · Pattern parser
@@ -223,7 +223,7 @@ Touch a new `src/pattern.ts`, `tests/pattern.test.mjs`, and `tests/pattern.json`
 
 **Final format.**
 
-* One round or range per line. Header: `R7:`, `Round 7:` or `Rnd 7:`. Range: `R8 to R12:`, `R8-R12:` or `R8 - 12:` (hyphen or en dash). Case does not matter. Blank lines are skipped, and line numbers count them.
+* One round or range per line. Header: `R7:`, `Round 7:` or `Rnd 7:`, with a period such as `R7.` working the same as the colon (added December 16, 2026). A second header on the same line, outside notes, is the error "R2 is on the same line. Put each round on its own line". Range: `R8 to R12:`, `R8-R12:` or `R8 - 12:` (hyphen or en dash). Case does not matter. Blank lines are skipped, and line numbers count them.
 * Items are separated by commas. An item is `[count] stitch [FLO|BLO]`, or `(stitch items) x N`. `x`, `X`, the multiplication sign and `*` all work. Nesting is an error. A group without `x N` is an error.
 * Stitches: `sc hdc dc tr st` make 1, `inc` makes 2, `dec invdec sc2tog` make 1. The total counts stitches made, so `3 inc` is 6. Anything else is "unknown stitch X".
 * `= total` is optional and may end with `st`, `sts` or `stitches`. A mismatch is "adds up to 42, not 40". Only one `=` is allowed.
@@ -528,9 +528,25 @@ All 84 tests and the production build passed. Every ratio in the palette doc mat
 
 **Review changes.** The focus ring uses the text color. The checklist auto scroll from C4 never moved, because its calculation subtracted the list's page offset. It now sets the scroll position of the checklist only, so the page never moves, smooth unless reduced motion is set.
 
-**Next step.** Committed as two commits, not pushed. Next is count announcements, which will be v1.6.
+**Next step.** Pushed and deployed December 12, 2026. The live build reads "v1.5 · 015250a". Next is count announcements, which will be v1.6.
 
 **App icons.** They stay purple. The user will redesign them in Figma later.
+
+### Pattern complete stays put
+
+Reported December 16, 2026: finishing R6 of a 6 round pattern moved to R7 at the default target of 24, which read as a random extra round. This followed the C2 rule, so the rule changed with the user's approval.
+
+* `transition` advances every pattern round except the last one. That round stays at its total, even with auto advance on. `getProgress` replaces `patternComplete` with `patternFinished` (last round at or over its total) and `pastPattern` (beyond the last round).
+* Counter replaces Add stitch with a "Pattern complete, All N rounds done" panel, hides the batch button, and renames Next round to Keep counting. Focus moves to the panel and the announcer says "Pattern complete. All N rounds done." instead of "Round N complete". Undo returns to the last round before its final stitch.
+* Keep counting starts a plain round with the default target, marked "Extra round after the pattern". Projects already past the end, like Big teeth at R7, show that mark. One Undo there returns to the finished panel or to R6 at 23 of 24.
+
+All 84 tests, TypeScript checking and the production build passed. Two tests gained a second pattern round so they still cover advancing, and the Pattern complete test was rewritten. In the browser pane, a 2 round pattern stopped at R2 with 3 of 3, extra taps did nothing, Keep counting opened R3 at 0 of 24, and Undo returned to the panel. Actual context growth was unavailable. Not committed or pushed. Next: commit, then check on iPhone after the next push.
+
+### Period after the round number
+
+Reported December 16, 2026 from the phone: `R1. 4sc in MR R2. (1sc, inc)*2 (6)` and the next two lines all failed with "expected a round". The only unsupported part was the period after the round number. `*2` and a trailing `(6)` already worked. The header now accepts `.` or `:`. Line 1 also held two rounds, which now gets its own error naming R2, instead of being split silently, so the line numbers and source shown in Counter stay one round per line.
+
+All 87 tests, TypeScript checking and the production build passed, with 3 new: period headers including a range, a round named inside a note, and two rounds on one line in `tests/pattern.json`. The pasted text parses as R1 to R4 with totals 4, 6, 8 and 10 once R2 starts its own line. Actual context growth was unavailable. Not committed or pushed, along with the Pattern complete change.
 
 ## Future feature: pattern import
 

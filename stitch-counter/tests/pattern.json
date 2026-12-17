@@ -140,6 +140,12 @@
       "errors": ["Line 1: expected a round such as R7: 5 sc"]
     },
     {
+      "name": "Two rounds on one line is an error that names the second round",
+      "input": "R1. 4 sc in MR R2. (1 sc, inc) x2 (6)",
+      "rounds": [],
+      "errors": ["Line 1: R2 is on the same line. Put each round on its own line"]
+    },
+    {
       "name": "A round with no stitches is an error",
       "input": "R4:",
       "rounds": [],

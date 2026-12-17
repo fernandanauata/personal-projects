@@ -190,3 +190,13 @@ test('A parenthesized total that does not match is an error, and a group without
   assert.equal(parsePattern('R2: (1sc, inc) (6)').errors.length, 1);
   assert.equal(parsePattern('R2: 6 sc = 6 (6)').errors.length, 1);
 });
+
+test('A period after the round number works like a colon', () => {
+  const { rounds, errors } = parsePattern('R1. 4sc in MR\nR2. (1sc, inc)*2 (6)\nRnd 3 to 4. (2sc, inc)*2 (8)');
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rounds.map(({ round, total, inMR }) => [round, total, inMR]), [[1, 4, true], [2, 6, false], [3, 8, false], [4, 8, false]]);
+});
+
+test('A round mentioned inside a note is not a second round', () => {
+  assert.deepEqual(parsePattern('R5: 6 sc [same as R2: above]').errors, []);
+});

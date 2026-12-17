@@ -332,7 +332,9 @@ function parseBody(body: string): ParsedBody {
   return { items, checkboxes, total: position, inMR, notes: notes.filter(Boolean) };
 }
 
-const HEADER = /^\s*(?:round|rnd|r)\s*(\d+)\s*(?:(?:to|[-–—])\s*(?:round|rnd|r)?\s*(\d+)\s*)?:(.*)$/i;
+const HEADER = /^\s*(?:round|rnd|r)\s*(\d+)\s*(?:(?:to|[-–—])\s*(?:round|rnd|r)?\s*(\d+)\s*)?[:.](.*)$/i;
+// Another round header inside a line, outside notes, such as the R2 in "R1. 4 sc in MR R2. 6 inc".
+const SECOND_HEADER = /(?:^|[\s,;)])(?:round|rnd|r)\s*(\d+)\s*[:.]/i;
 
 function parseLine(source: string, line: number, claimed: Map<number, number>): PatternRound[] {
   const header = HEADER.exec(source);
@@ -346,6 +348,8 @@ function parseLine(source: string, line: number, claimed: Map<number, number>): 
   if (last < first) fail(`R${first} to R${last} ends before it starts`);
   if (last - first + 1 > MAX_ROUNDS) fail(`a range can cover at most ${MAX_ROUNDS} rounds`);
 
+  const second = SECOND_HEADER.exec(header[3].replace(/\[[^\]]*\]/g, ''));
+  if (second) fail(`R${second[1]} is on the same line. Put each round on its own line`);
   const parsed = parseBody(header[3]);
 
   for (let round = first; round <= last; round += 1) {
