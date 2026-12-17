@@ -185,6 +185,76 @@
         { "round": 1, "total": 6, "boxes": [6] },
         { "round": 2, "total": 12, "boxes": [12] }
       ]
+    },
+    {
+      "name": "Round, Rnd and R headers, with a colon or a period, and a hyphen or en dash range",
+      "input": "Round 1: 6 sc\nRnd 2. 6 inc = 12\nR3 – R4: 12 sc\nrnd 5-6: 12 sc",
+      "rounds": [
+        { "round":  1, "total":  6, "boxes":  [6] },
+        { "round":  2, "total":  12, "boxes":  [12] },
+        { "round":  3, "total":  12, "boxes":  [12] },
+        { "round":  4, "total":  12, "boxes":  [12] },
+        { "round":  5, "total":  12, "boxes":  [12] },
+        { "round":  6, "total":  12, "boxes":  [12] }
+      ]
+    },
+    {
+      "name": "Blank lines, code fences and # headings are skipped, and line numbers count them",
+      "input": "## Body\n```text\nR1: 6 sc\n```\n\nR2: 6 inc = 13",
+      "rounds": [
+        { "round":  1, "total":  6, "boxes":  [6] }
+      ],
+      "errors": ["Line 6: adds up to 12, not 13"]
+    },
+    {
+      "name": "Checkbox labels and repeat numbers",
+      "input": "R7: 2 sc, (5 sc, inc) x2, inc x2, 3 sc FLO = 23",
+      "rounds": [
+        { "round":  7, "total":  23, "boxes":  [2, 7, 7, 2, 2, 3], "labels":  ["2 sc", "(5 sc, inc)", "(5 sc, inc)", "(inc)", "(inc)", "3 sc FLO"], "repeats":  [[1, 1], [1, 2], [2, 2], [1, 2], [2, 2], [1, 1]] }
+      ]
+    },
+    {
+      "name": "Square brackets with a repeat are a group, other brackets are notes",
+      "input": "R2: [sc, inc] x6 = 18\nR3: 18 sc [change to pink]",
+      "rounds": [
+        { "round":  2, "total":  18, "boxes":  [3, 3, 3, 3, 3, 3], "labels":  ["(sc, inc)", "(sc, inc)", "(sc, inc)", "(sc, inc)", "(sc, inc)", "(sc, inc)"] },
+        { "round":  3, "total":  18, "boxes":  [18], "notes":  ["change to pink"] }
+      ]
+    },
+    {
+      "name": "Magic ring wording",
+      "input": "R1: 6 sc in magic ring (6)\nR2: 6 sc into MR\nR3: 6 sc in a magic loop",
+      "rounds": [
+        { "round":  1, "total":  6, "boxes":  [6], "inMR":  true },
+        { "round":  2, "total":  6, "boxes":  [6], "inMR":  true },
+        { "round":  3, "total":  6, "boxes":  [6], "inMR":  true }
+      ]
+    },
+    {
+      "name": "A count after the stitch",
+      "input": "R1: sc 6\nR2: inc 6 (12)",
+      "rounds": [
+        { "round":  1, "total":  6, "boxes":  [6], "labels":  ["6 sc"] },
+        { "round":  2, "total":  12, "boxes":  [12], "labels":  ["6 inc"] }
+      ]
+    },
+    {
+      "name": "around takes its count from the total, and is never guessed",
+      "input": "R1: sc around (18)\nR2: inc in each st around (12)\nR3: 6 sc around\nR4: sc around\nR5: 2 sc in each st around (12)\nR6: inc around = 13",
+      "rounds": [
+        { "round":  1, "total":  18, "boxes":  [18], "labels":  ["18 sc"] },
+        { "round":  2, "total":  12, "boxes":  [12], "labels":  ["6 inc"] },
+        { "round":  3, "total":  6, "boxes":  [6], "labels":  ["6 sc"] }
+      ],
+      "errors": ["Line 4: add the total, such as sc around = 18, or write the count, such as 18 sc", "Line 5: \"2 sc in each st around\" is unclear. Write inc around = 12, or 12 sc", "Line 6: inc around cannot make 13 stitches"]
+    },
+    {
+      "name": "hdc2tog, dc2tog and a final period",
+      "input": "R1: hdc2tog, dc2tog, 4 sc = 6.\nR2: (sc, inc) x3. (9)",
+      "rounds": [
+        { "round":  1, "total":  6, "boxes":  [1, 1, 4] },
+        { "round":  2, "total":  9, "boxes":  [3, 3, 3] }
+      ]
     }
   ]
 }

@@ -124,6 +124,57 @@
         { "action": { "type": "undo" }, "round": 2, "count": 1, "target": 2, "completedRound": null },
         { "action": { "type": "add" }, "round": 2, "count": 2, "target": 2, "completedRound": 2 }
       ]
+    },
+    {
+      "name": "Keep counting after the last round starts a plain round, and Undo returns to the finished round",
+      "defaultTarget": 24,
+      "pattern": "R1: 2 st\nR2: 2 st",
+      "position": { "round": 2, "count": 1 },
+      "steps": [
+        { "action": { "type": "add" }, "round": 2, "count": 2, "target": 2, "completedRound": 2, "patternFinished": true, "pastPattern": false, "history": 1 },
+        { "action": { "type": "nextRound" }, "round": 3, "count": 0, "target": 24, "completedRound": null, "patternFinished": false, "pastPattern": true, "history": 2 },
+        { "action": { "type": "add" }, "round": 3, "count": 1, "target": 24, "completedRound": null, "pastPattern": true, "history": 3 },
+        { "action": { "type": "undo" }, "round": 3, "count": 0, "target": 24, "completedRound": null, "pastPattern": true, "history": 2 },
+        { "action": { "type": "undo" }, "round": 2, "count": 2, "target": 2, "completedRound": null, "patternFinished": true, "pastPattern": false, "history": 1 }
+      ]
+    },
+    {
+      "name": "Unchecking a group on the finished last round reopens it, and checking it again finishes it in place",
+      "defaultTarget": 24,
+      "pattern": "R1: 2 st\nR2: (sc, inc) x2 = 6",
+      "position": { "round": 2, "count": 6 },
+      "steps": [
+        { "action": { "type": "uncheckGroup", "round": 2, "index": 1 }, "round": 2, "count": 3, "target": 6, "completedRound": null, "patternFinished": false, "history": 1 },
+        { "action": { "type": "add" }, "round": 2, "count": 4, "target": 6, "completedRound": null, "history": 2 },
+        { "action": { "type": "checkGroup", "round": 2, "index": 1 }, "round": 2, "count": 6, "target": 6, "completedRound": 2, "patternFinished": true, "history": 3 }
+      ]
+    },
+    {
+      "name": "Unchecking or checking a group that is not allowed changes nothing and saves no Undo step",
+      "defaultTarget": 24,
+      "pattern": "R5: (5 sc, inc) x3 = 21\nR6: 21 sc",
+      "position": { "round": 5, "count": 9 },
+      "steps": [
+        { "action": { "type": "uncheckGroup", "round": 5, "index": 1 }, "round": 5, "count": 9, "target": 21, "completedRound": null, "history": 0 },
+        { "action": { "type": "uncheckGroup", "round": 5, "index": 7 }, "round": 5, "count": 9, "target": 21, "completedRound": null, "history": 0 },
+        { "action": { "type": "uncheckGroup", "round": 5, "index": -1 }, "round": 5, "count": 9, "target": 21, "completedRound": null, "history": 0 },
+        { "action": { "type": "uncheckGroup", "round": 6, "index": 0 }, "round": 5, "count": 9, "target": 21, "completedRound": null, "history": 0 },
+        { "action": { "type": "checkGroup", "round": 5, "index": 2 }, "round": 5, "count": 9, "target": 21, "completedRound": null, "history": 0 },
+        { "action": { "type": "checkGroup", "round": 6, "index": 1 }, "round": 5, "count": 9, "target": 21, "completedRound": null, "history": 0 }
+      ]
+    },
+    {
+      "name": "The batch control works inside a group, and a group check then finishes the group it landed in",
+      "defaultTarget": 24,
+      "pattern": "R5: (5 sc, inc) x3 = 21\nR6: 21 sc",
+      "position": { "round": 5, "count": 3 },
+      "steps": [
+        { "action": { "type": "addBatch", "round": 5 }, "round": 5, "count": 13, "target": 21, "completedRound": null, "history": 1 },
+        { "action": { "type": "checkGroup", "round": 5, "index": 1 }, "round": 5, "count": 14, "target": 21, "completedRound": null, "history": 2 },
+        { "action": { "type": "addBatch", "round": 4 }, "round": 5, "count": 14, "target": 21, "completedRound": null, "history": 2 },
+        { "action": { "type": "addBatch", "round": 5 }, "round": 6, "count": 0, "target": 21, "completedRound": 5, "history": 3 },
+        { "action": { "type": "undo" }, "round": 5, "count": 14, "target": 21, "completedRound": null, "history": 2 }
+      ]
     }
   ]
 }

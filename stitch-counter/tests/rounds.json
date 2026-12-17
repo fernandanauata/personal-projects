@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "name": "Rounds before the position are done, the position is current, later rounds are upcoming",
+      "pattern": "R1: 6 sc = 6\nR2 to R3: 12 sc = 12\nR4: 18 sc = 18",
+      "position": { "round": 3, "count": 5 },
+      "rows": ["1:done", "2:done", "3:current", "4:upcoming"],
+      "resume": "R3, stitch 5 of 12"
+    },
+    {
+      "name": "The last round at its total is done and the pattern is complete",
+      "pattern": "R1: 6 sc = 6\nR2: 12 sc = 12",
+      "position": { "round": 2, "count": 12 },
+      "rows": ["1:done", "2:done"],
+      "resume": "Pattern complete"
+    },
+    {
+      "name": "A gap round with no pattern line leaves no current row and uses the default target",
+      "pattern": "R1: 6 sc = 6\nR3: 12 sc = 12",
+      "position": { "round": 2, "count": 4 },
+      "rows": ["1:done", "3:upcoming"],
+      "resume": "R2, stitch 4 of 24"
+    },
+    {
+      "name": "A project with no pattern has no rows",
+      "pattern": null,
+      "position": { "round": 23, "count": 14 },
+      "rows": [],
+      "resume": "R23, stitch 14 of 24"
+    }
+  ],
+  "launch": [
+    {
+      "name": "The remembered project and page reopen",
+      "projects": [{ "id": "a", "archived": false }, { "id": "b", "archived": false }],
+      "lastProject": "b", "lastPage": "Rounds",
+      "expected": { "id": "b", "page": "Rounds" }
+    },
+    {
+      "name": "An archived remembered project falls back to the first active project's Counter",
+      "projects": [{ "id": "a", "archived": true }, { "id": "b", "archived": false }],
+      "lastProject": "a", "lastPage": "Projects",
+      "expected": { "id": "b", "page": "Counter" }
+    },
+    {
+      "name": "A deleted remembered project falls back the same way",
+      "projects": [{ "id": "b", "archived": false }],
+      "lastProject": "gone", "lastPage": "Setup",
+      "expected": { "id": "b", "page": "Counter" }
+    },
+    {
+      "name": "With no active project, launch opens Projects",
+      "projects": [{ "id": "a", "archived": true }],
+      "lastProject": null, "lastPage": "Counter",
+      "expected": { "page": "Projects" }
+    }
+  ]
+}

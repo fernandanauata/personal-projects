@@ -13,7 +13,15 @@ function summarize(round) {
 for (const fixture of fixtures.cases) {
   test(fixture.name, () => {
     const result = parsePattern(fixture.input);
-    assert.deepEqual(result.rounds.map(summarize), fixture.rounds);
+    // labels and repeats are optional in a fixture round, so only the cases that list them check them.
+    const rounds = result.rounds.map((round, index) => {
+      const out = summarize(round);
+      const expected = fixture.rounds[index] ?? {};
+      if (expected.labels) out.labels = round.checkboxes.map((box) => box.label);
+      if (expected.repeats) out.repeats = round.checkboxes.map((box) => [box.repeatNumber, box.repeatCount]);
+      return out;
+    });
+    assert.deepEqual(rounds, fixture.rounds);
     assert.deepEqual(result.errors.map((error) => error.message), fixture.errors ?? []);
   });
 }

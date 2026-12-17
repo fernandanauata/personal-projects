@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
+import fixtures from './rounds.json' with { type: 'json' };
 import { validateBackup } from '../src/backup.ts';
 import { createCounter, transition } from '../src/counter.ts';
 import { parsePattern } from '../src/pattern.ts';
@@ -119,3 +120,19 @@ test('saved preferences with a bad resume field still load', async () => {
   assert.deepEqual((await loadBackup(db)).preferences, { sound: true, keepScreenAwake: true, lastProject: null, lastPage: 'Counter' });
   db.close();
 });
+
+for (const fixture of fixtures.rows) {
+  test(`fixture: ${fixture.name}`, () => {
+    const saved = project(fixture.pattern, fixture.position);
+    assert.deepEqual(roundRows(saved).map(({ round, status }) => `${round}:${status}`), fixture.rows);
+    assert.equal(resumeText(saved), fixture.resume);
+  });
+}
+
+for (const fixture of fixtures.launch) {
+  test(`fixture: ${fixture.name}`, () => {
+    const projects = fixture.projects.map(({ id, archived }) => ({ ...project(null, { round: 1, count: 0 }, id, id), archived }));
+    const preferences = { ...prefs, lastProject: fixture.lastProject, lastPage: fixture.lastPage };
+    assert.deepEqual(resolveLaunch(projects, preferences), fixture.expected);
+  });
+}

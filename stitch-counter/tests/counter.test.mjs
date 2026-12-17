@@ -39,6 +39,11 @@ for (const fixture of fixtures.cases) {
         `Step ${index + 1} (${step.action.type})`,
       );
       assert.equal(remaining, Math.max(0, step.target - step.count));
+      // Optional checks: a fixture step lists them only where they matter.
+      const progress = getProgress(state);
+      if ('patternFinished' in step) assert.equal(progress.patternFinished, step.patternFinished, `Step ${index + 1} patternFinished`);
+      if ('pastPattern' in step) assert.equal(progress.pastPattern, step.pastPattern, `Step ${index + 1} pastPattern`);
+      if ('history' in step) assert.equal(state.history.length, step.history, `Step ${index + 1} history`);
     }
   });
 }
