@@ -1,0 +1,45 @@
+import type { Preferences, Project, ResumePage } from './backup.ts';
+import { getProgress } from './counter.ts';
+
+export type RoundStatus = 'done' | 'current' | 'upcoming';
+
+export interface RoundRow {
+  round: number;
+  total: number;
+  /** The pattern line the round came from. Every round of a range shares it. */
+  source: string;
+  status: RoundStatus;
+}
+
+/**
+ * One row per pattern round in round order, marked done, current or upcoming.
+ * A round before the position is done. The round at the position is current, except on the
+ * last pattern round once it has reached its total, which is done. A position past the pattern,
+ * or on a round with no pattern line, leaves no current row.
+ */
+export function roundRows(project: Project): RoundRow[] {
+  const rounds = project.settings.pattern?.rounds ?? [];
+  const { patternFinished } = getProgress(project);
+  const here = project.position.round;
+  return [...rounds].sort((a, b) => a.round - b.round).map(({ round, total, source }) => ({
+    round,
+    total,
+    source,
+    status: round < here || (round === here && patternFinished) ? 'done' : round === here ? 'current' : 'upcoming',
+  }));
+}
+
+/** Where a project stopped, such as "R23, stitch 14 of 42". */
+export function resumeText(project: Project): string {
+  const { round, count } = project.position;
+  const { target, patternFinished } = getProgress(project);
+  return patternFinished ? 'Pattern complete' : `R${round}, stitch ${count} of ${target}`;
+}
+
+/** The project and page to open at launch. Falls back to the first active project's Counter. */
+export function resolveLaunch(projects: readonly Project[], { lastProject, lastPage }: Preferences): { id?: string; page: ResumePage } {
+  const remembered = projects.find(({ counterId, archived }) => counterId === lastProject && !archived);
+  if (remembered) return { id: remembered.counterId, page: lastPage };
+  const first = projects.find(({ archived }) => !archived);
+  return first ? { id: first.counterId, page: 'Counter' } : { page: 'Projects' };
+}

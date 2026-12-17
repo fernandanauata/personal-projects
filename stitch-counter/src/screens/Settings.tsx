@@ -7,7 +7,7 @@ declare const __BUILD_ID__: string;
 interface Props {
   preferences: Preferences;
   busy: boolean;
-  setPreference: (key: keyof Preferences, value: boolean) => void;
+  setPreference: (key: 'sound' | 'keepScreenAwake', value: boolean) => void;
   exportBackup: () => void;
   importBackup: (file: File) => void;
 }

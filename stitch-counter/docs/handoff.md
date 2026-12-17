@@ -21,7 +21,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>C2 · Data model and migration</td><td>Complete, not deployed</td><td>12,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C3 · Setup paste</td><td>Complete, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C4 · Counter checklist</td><td>Complete, not deployed, migration gate passed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>C5 · Rounds list and resume</td><td>Planned</td><td>10,000 context tokens</td><td>Pending</td></tr>
+<tr><td>C5 · Rounds list and resume</td><td>Complete, not committed, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -368,6 +368,28 @@ Touch a new `src/screens/Rounds.tsx`, `src/main.tsx`, and `src/storage.ts`. Esti
 
 * **High confidence, fact from `src/main.tsx`.** Launch always opens the first active project, not the last one used. Changing pages also clears the completion cue. Position is saved per project, so the round and count should already be correct.
 * **Medium confidence, inference.** The field test ran on the old cached build, so "started at round 1" was likely the cache bug. F1 verification on iPhone confirms it.
+
+### Session C5 result
+
+**Rounds screen.** `src/screens/Rounds.tsx` lists every pattern round of the open project, one row per round (a range gives one row per round with the shared line). Each row says Done, Current or Upcoming in words, with a check mark for done and an arrow for current, so color is never the only cue. Done rows are sage, the current row has the heavy outline, upcoming rows have a dotted border. The list scrolls to the current round on arrival and leaves focus alone, as the other screens do. The current row holds an Open counter button, spoken as "Open counter for round 23". When no row is current (pattern finished, past the pattern, or a round with no line) an Open counter button sits above the list. A project with no pattern shows "This project has no pattern lines. Add them in Setup to see every round here." Rounds is a fifth nav item, inactive with the existing reason when no project is open.
+
+**Logic.** `src/rounds.ts` is pure and added to the typecheck script. `roundRows` marks rounds before the position done, the position current, later rounds upcoming. The last pattern round counts as done once it reaches its total. `resumeText` gives "R23, stitch 14 of 42", or "Pattern complete". `resolveLaunch` picks the project and page at launch.
+
+**Projects.** Each project shows `resumeText` in place of "Round N · count of target stitches".
+
+**Resume.** Preferences gain `lastProject` (id or null) and `lastPage` (Projects, Counter, Rounds or Setup), saved in one transaction whenever the project or page changes. No backup version bump: export includes them, import accepts backups without them (defaults null and Counter) and rejects bad values. `normalizePreferences` also fills them in for data saved before C5, so there is no schema change. At launch the app reopens the remembered page if its project still exists and is active, otherwise the first active project's Counter as before. After a backup import the remembered project is reopened the same way.
+
+**Decisions on ambiguous points, for review.**
+
+* Settings is never saved as the last page, so a launch never lands there. After importing, the user stays on Settings.
+* A failed resume write is ignored silently, since resuming is a convenience and counts save separately.
+* If the last project was archived or deleted, the saved id is cleared and launch opens the first active project's Counter, even if the last page was Projects.
+* Reopening on Setup discards nothing, since unsaved edits were never kept.
+* The version label was not bumped. Bump it to v1.6 when the user reviews the batch, or with count announcements.
+
+All 97 tests (10 new in `tests/rounds.test.mjs`, three existing assertions updated for the new preference fields), TypeScript checking and the production build passed. New tests cover round status (position, ranges, finished, past the pattern, gap round, no pattern, Undo and advance), resume text, launch fallbacks, preference save, export and import round trip, an older backup without the fields, and rejected bad values. In the browser pane at the Pages path, a seeded project at R23 with 14 stitches opened on Counter with no saved page, Rounds showed R1 to R22 done, R23 current and R24 to R30 upcoming scrolled into view, Projects showed "R23, stitch 14 of 138", and a project with no pattern showed the empty text. Moving to a second project's Rounds page and reloading reopened it there. Settings was not saved, and archiving the remembered project cleared the id and fell back to the first active project. No console errors. Not checked: a screen reader, the Open counter button by keyboard, dark mode, a real iPhone, or the finished pattern fallback button in the browser. Actual context growth was unavailable. Nothing was committed or deployed.
+
+**Next step.** Ask before committing. Then C6, the review and field trial. Add Rounds to the deferred accessibility pass.
 
 ### Session C6 · Review and field trial
 

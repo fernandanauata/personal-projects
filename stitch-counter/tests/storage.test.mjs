@@ -128,7 +128,7 @@ test('upgrades a version one counter and preserves its exact data and wake prefe
     const db = await openCounterStorage(factory);
     const { projects, preferences } = await loadBackup(db);
     assert.deepEqual(projects, [{ ...current, name: 'My project', notes: '', archived: false }]);
-    assert.deepEqual(preferences, { sound: false, keepScreenAwake: false });
+    assert.deepEqual(preferences, { sound: false, keepScreenAwake: false, lastProject: null, lastPage: 'Counter' });
     const { project } = await saveProjectAction(db, legacy.counterId, { type: 'undo' });
     assert.deepEqual(project.position, legacy.history.at(-1));
     db.close();
@@ -148,7 +148,7 @@ test('upgrades a version two project to schema three, keeping position and Undo'
 
   const db = await openCounterStorage(factory);
   const { projects, preferences } = await loadBackup(db);
-  assert.deepEqual(preferences, { sound: true, keepScreenAwake: false });
+  assert.deepEqual(preferences, { sound: true, keepScreenAwake: false, lastProject: null, lastPage: 'Counter' });
   const [project] = projects;
   assert.equal(project.version, 2);
   assert.deepEqual(project.position, current.position);

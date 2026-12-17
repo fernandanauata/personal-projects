@@ -100,6 +100,13 @@
       .groups button { width: 100%; min-height: 3.25rem; display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: 0.5rem; text-align: start; }
       .groups button.current { border: 2px solid var(--color-current-border); font-weight: 700; }
       .groups button.done { background: var(--color-done-bg); color: var(--color-done-text); border-color: var(--color-done-border); }
+      .rounds { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
+      .rounds li { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: 0.5rem; padding: 0.5rem 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; background: var(--color-surface); scroll-margin-block: 1rem; }
+      .rounds .line { display: block; overflow-wrap: anywhere; }
+      .rounds .done { background: var(--color-done-bg); color: var(--color-done-text); border-color: var(--color-done-border); }
+      .rounds .done .muted { color: var(--color-done-text); }
+      .rounds .current { border: 2px solid var(--color-current-border); font-weight: 700; }
+      .rounds .upcoming { border-style: dotted; }
       .cue { min-height: 1.5em; font-weight: 700; }
       .empty { margin-top: 1rem; }
       .muted { font-size: 0.9em; }

@@ -2,16 +2,18 @@ import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { announce, mountAnnouncer } from './announcer.ts';
 import { validateBackup } from './backup.ts';
-import type { Backup, Preferences, Project } from './backup.ts';
+import type { Backup, Project, ResumePage } from './backup.ts';
 import { inactive } from './inactive.ts';
 import { Counter } from './screens/Counter.tsx';
+import { resolveLaunch } from './rounds.ts';
 import { Projects } from './screens/Projects.tsx';
+import { Rounds } from './screens/Rounds.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Setup } from './screens/Setup.tsx';
-import { createProject, loadBackup, openCounterStorage, replaceBackup, savePreference, saveProjectAction, whenWritesSettle } from './storage.ts';
+import { createProject, loadBackup, openCounterStorage, replaceBackup, savePreference, savePreferences, saveProjectAction, whenWritesSettle } from './storage.ts';
 import { watchForUpdates } from './update.ts';
 
-type Page = 'Projects' | 'Counter' | 'Setup' | 'Settings';
+type Page = ResumePage | 'Settings';
 type Banner = 'update' | 'stale' | null;
 
 const bannerText = { update: 'Update ready.', stale: 'A newer version is open. Reload to continue.' };
@@ -60,8 +62,10 @@ function UpdateBanner() {
 function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
   const [projects, setProjects] = useState(initial.projects);
   const [preferences, setPreferences] = useState(initial.preferences);
-  const [selected, select] = useState(initial.projects.find(({ archived }) => !archived)?.counterId);
-  const [requestedPage, setPage] = useState<Page>(selected ? 'Counter' : 'Projects');
+  // Reopen the project and page from the last visit, or the first active project's Counter.
+  const launch = useRef(resolveLaunch(initial.projects, initial.preferences)).current;
+  const [selected, select] = useState(launch.id);
+  const [requestedPage, setPage] = useState<Page>(launch.page);
   const [cue, setCue] = useState<{ id: string; round: number | null }>();
   const [tick, setTick] = useState(0);
   const [error, setError] = useState('');
@@ -69,7 +73,15 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
   const [busy, setBusy] = useState(false);
   const project = projects.find(({ counterId, archived }) => counterId === selected && !archived);
 
-  const page = !project && (requestedPage === 'Counter' || requestedPage === 'Setup') ? 'Projects' : requestedPage;
+  const page = !project && (requestedPage === 'Counter' || requestedPage === 'Setup' || requestedPage === 'Rounds') ? 'Projects' : requestedPage;
+
+  // Remember where the user is. Settings is skipped, so a launch never lands there. A failed write is
+  // ignored, since resuming is a convenience and the count itself is saved separately.
+  const lastProject = project?.counterId ?? null;
+  useEffect(() => {
+    if (page === 'Settings' || (preferences.lastProject === lastProject && preferences.lastPage === page)) return;
+    savePreferences(db, { lastProject, lastPage: page }).then(setPreferences, () => {});
+  }, [page, lastProject]);
 
   // Setup reports unsaved edits here so leaving the screen can ask first.
   const setupDirty = useRef(false);
@@ -137,7 +149,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     }
   }
 
-  async function changePreference(key: keyof Preferences, value: boolean) {
+  async function changePreference(key: 'sound' | 'keepScreenAwake', value: boolean) {
     setError('');
     try {
       setPreferences(await savePreference(db, key, value));
@@ -183,7 +195,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
       await replaceBackup(db, backup);
       setProjects(backup.projects);
       setPreferences(backup.preferences);
-      select(backup.projects.find(({ archived }) => !archived)?.counterId);
+      select(resolveLaunch(backup.projects, backup.preferences).id);
       setCue(undefined);
       say('Backup restored.');
     } catch {
@@ -197,8 +209,8 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
   return <main>
     <UpdateBanner />
     <nav aria-label="Screens">
-      {(['Projects', 'Counter', 'Setup', 'Settings'] as const).map((item) => {
-        const why = busy ? 'why-import' : !project && (item === 'Counter' || item === 'Setup') ? 'why-project' : undefined;
+      {(['Projects', 'Counter', 'Rounds', 'Setup', 'Settings'] as const).map((item) => {
+        const why = busy ? 'why-import' : !project && (item === 'Counter' || item === 'Rounds' || item === 'Setup') ? 'why-project' : undefined;
         return <button key={item} aria-current={item === page ? 'page' : undefined} {...inactive(Boolean(why), why)}
           onClick={() => { if (!why) navigate(item); }}>{item}</button>;
       })}
@@ -215,13 +227,14 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
       remove={(id) => act(id, { type: 'delete' }, `Deleted ${nameOf(id)}`)} />}
     {page === 'Counter' && project && <Counter key={project.counterId} project={project}
       completedRound={cue && cue.id === project.counterId ? cue.round : null}
-      tick={tick} {...preferences} save={async (action) => {
+      tick={tick} sound={preferences.sound} keepScreenAwake={preferences.keepScreenAwake} save={async (action) => {
         const result = await save(project.counterId, action);
         if (!result) return false;
         setCue({ id: project.counterId, round: result.completedRound });
         if (action.type === 'add' || action.type === 'addBatch' || action.type === 'checkGroup') setTick((value) => value + 1);
         return true;
       }} />}
+    {page === 'Rounds' && project && <Rounds key={project.counterId} project={project} openCounter={() => navigate('Counter')} />}
     {page === 'Setup' && project && <Setup key={project.counterId} project={project} onDirtyChange={(dirty) => { setupDirty.current = dirty; }} save={async (name, notes, settings) => {
       // Setup shows its own failure under the Save button, so this skips the page level error.
       setError('');

@@ -1,8 +1,9 @@
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Project } from '../backup.ts';
-import { getProgress, isPositiveInteger } from '../counter.ts';
+import { isPositiveInteger } from '../counter.ts';
 import { inactive } from '../inactive.ts';
+import { resumeText } from '../rounds.ts';
 
 interface Props {
   projects: Project[];
@@ -68,7 +69,7 @@ export function Projects({ projects, notice, open, create, rename, duplicate, ar
           if (element) headings.current.set(id, element);
           else headings.current.delete(id);
         }}>{project.name}</h2>
-        <p>Round {project.position.round} · {project.position.count} of {getProgress(project).target} stitches</p>
+        <p>{resumeText(project)}</p>
         <div class="actions">
           {!archived && <button onClick={() => open(id)}>Open counter</button>}
           <button onClick={() => {

@@ -9,9 +9,25 @@ export interface Project extends CounterState {
   archived: boolean;
 }
 
+/** Pages that can be reopened at launch. Settings is left out, so a launch never lands on it. */
+export const resumePages = ['Projects', 'Counter', 'Setup', 'Rounds'] as const;
+export type ResumePage = typeof resumePages[number];
+
 export interface Preferences {
   sound: boolean;
   keepScreenAwake: boolean;
+  /** The project last opened, or null. It may no longer exist, so check it at launch. */
+  lastProject: string | null;
+  lastPage: ResumePage;
+}
+
+/** Fills the resume fields that data saved before C5 does not have. Returns null for an unusable record. */
+export function normalizePreferences(value: unknown): Preferences | null {
+  if (!record(value) || typeof value.sound !== 'boolean' || typeof value.keepScreenAwake !== 'boolean') return null;
+  const { lastProject = null, lastPage = 'Counter' } = value;
+  if ((lastProject !== null && typeof lastProject !== 'string')
+    || !(resumePages as readonly unknown[]).includes(lastPage)) return null;
+  return { sound: value.sound, keepScreenAwake: value.keepScreenAwake, lastProject, lastPage: lastPage as ResumePage };
 }
 
 export interface Backup {
@@ -164,11 +180,12 @@ export function upgradeProject(value: unknown): Project | null {
 
 export function validateBackup(value: unknown): Backup {
   if (!record(value) || (value.version !== 1 && value.version !== 2) || !Array.isArray(value.projects)
-    || !record(value.preferences)
-    || typeof value.preferences.sound !== 'boolean'
-    || typeof value.preferences.keepScreenAwake !== 'boolean') {
+    || !record(value.preferences)) {
     throw new Error('Invalid or unsupported backup');
   }
+  // A backup from before C5 has no resume fields, so they take their defaults.
+  const preferences = normalizePreferences(value.preferences);
+  if (!preferences) throw new Error('Invalid or unsupported backup');
 
   // A version 1 backup holds version 1 projects. A version 2 backup holds only version 2 projects.
   const wanted = value.version;
@@ -185,9 +202,6 @@ export function validateBackup(value: unknown): Backup {
   return {
     version: 2,
     projects,
-    preferences: {
-      sound: value.preferences.sound,
-      keepScreenAwake: value.preferences.keepScreenAwake,
-    },
+    preferences,
   };
 }

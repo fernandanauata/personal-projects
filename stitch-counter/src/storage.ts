@@ -1,6 +1,6 @@
 import { createCounter, transition } from './counter.ts';
 import type { CounterAction, CounterSettings } from './counter.ts';
-import { upgradeProject, validateBackup, validProject } from './backup.ts';
+import { normalizePreferences, upgradeProject, validateBackup, validProject } from './backup.ts';
 import type { Backup, Preferences, Project } from './backup.ts';
 
 export const databaseName = 'fernandanauata.stitchcounter';
@@ -118,7 +118,12 @@ export function loadBackup(db: IDBDatabase): Promise<Backup> {
   return transact(db, [storeName, preferencesStore], 'readonly', (transaction, result) => {
     const projects = transaction.objectStore(storeName).getAll();
     const preferences = transaction.objectStore(preferencesStore).get(preferencesId);
-    preferences.onsuccess = () => result({ version: 2, projects: projects.result, preferences: preferences.result });
+    preferences.onsuccess = () => {
+      // Data saved before C5 has no resume fields, so they are filled in here.
+      const normalized = normalizePreferences(preferences.result);
+      if (!normalized) return transaction.abort();
+      result({ version: 2, projects: projects.result, preferences: normalized });
+    };
   });
 }
 
@@ -133,16 +138,22 @@ export async function replaceBackup(db: IDBDatabase, input: unknown): Promise<Ba
   });
 }
 
-export function savePreference<K extends keyof Preferences>(db: IDBDatabase, key: K, value: Preferences[K]) {
+/** Saves several preferences in one transaction. */
+export function savePreferences(db: IDBDatabase, changes: Partial<Preferences>) {
   return transact<Preferences>(db, [preferencesStore], 'readwrite', (transaction, result) => {
     const store = transaction.objectStore(preferencesStore);
     const request = store.get(preferencesId);
     request.onsuccess = () => {
-      const preferences = { ...request.result, [key]: value };
+      const preferences = normalizePreferences({ ...request.result, ...changes });
+      if (!preferences) return transaction.abort();
       store.put(preferences, preferencesId);
       result(preferences);
     };
   });
+}
+
+export function savePreference<K extends keyof Preferences>(db: IDBDatabase, key: K, value: Preferences[K]) {
+  return savePreferences(db, { [key]: value });
 }
 
 export function createProject(db: IDBDatabase, name: string, startingRound = 1) {
