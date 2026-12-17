@@ -5,7 +5,7 @@ import fixtures from './rounds.json' with { type: 'json' };
 import { validateBackup } from '../src/backup.ts';
 import { createCounter, transition } from '../src/counter.ts';
 import { parsePattern } from '../src/pattern.ts';
-import { resolveLaunch, resumeText, roundRows } from '../src/rounds.ts';
+import { extraRound, resolveLaunch, resumeText, roundRows } from '../src/rounds.ts';
 import { createProject, loadBackup, openCounterStorage, replaceBackup, savePreferences } from '../src/storage.ts';
 
 const prefs = { sound: false, keepScreenAwake: true, lastProject: null, lastPage: 'Counter' };
@@ -62,7 +62,8 @@ test('resume text names the round, stitch and target, and says when the pattern 
   assert.equal(resumeText(project('', { round: 23, count: 14 })), 'R23, stitch 14 of 24');
   assert.equal(resumeText(project('R23: 42 sc = 42', { round: 23, count: 14 })), 'R23, stitch 14 of 42');
   assert.equal(resumeText(project(text, { round: 4, count: 18 })), 'Pattern complete');
-  assert.equal(resumeText(project(text, { round: 5, count: 0 })), 'R5, stitch 0 of 24');
+  assert.equal(resumeText(project(text, { round: 5, count: 0 })), 'R5, extra round 1 after the pattern, stitch 0 of 24');
+  assert.equal(resumeText(project(text, { round: 7, count: 3 })), 'R7, extra round 3 after the pattern, stitch 3 of 24');
 });
 
 test('launch reopens the remembered project and page, and falls back safely', () => {
@@ -136,3 +137,9 @@ for (const fixture of fixtures.launch) {
     assert.deepEqual(resolveLaunch(projects, preferences), fixture.expected);
   });
 }
+
+test('an extra round after the pattern is numbered apart from the pattern rounds', () => {
+  assert.equal(extraRound(project(text, { round: 4, count: 18 })), null);
+  assert.equal(extraRound(project(null, { round: 9, count: 0 })), null);
+  assert.deepEqual(extraRound(project(text, { round: 6, count: 2 })), { round: 6, number: 2, lastPatternRound: 4, target: 24 });
+});

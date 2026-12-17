@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { Project } from '../backup.ts';
-import { resumeText, roundRows } from '../rounds.ts';
+import { extraRound, resumeText, roundRows } from '../rounds.ts';
 
 interface Props {
   project: Project;
@@ -17,7 +17,8 @@ export function Rounds({ project, openCounter }: Props) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     current.current?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
   }, []);
-  const hasCurrent = rows.some(({ status }) => status === 'current');
+  const extra = extraRound(project);
+  const hasCurrent = Boolean(extra) || rows.some(({ status }) => status === 'current');
 
   return <>
     <h1>Rounds</h1>
@@ -38,6 +39,16 @@ export function Rounds({ project, openCounter }: Props) {
               Open counter<span class="sr-only"> for round {round}</span>
             </button>}
           </li>)}
+          {/* Rounds after the pattern ended are counted, but they are not pattern rounds, so they get their own row. */}
+          {extra && <li ref={current} class="current extra" aria-current="step">
+            <span class="mark" aria-hidden="true">▶</span>
+            <span class="what"><strong>R{extra.round}</strong> <span class="state">Current</span>
+              <small class="muted"> · {extra.target} st</small>
+              <small class="muted line">Extra round {extra.number}, not part of the pattern</small></span>
+            <button class="primary" onClick={openCounter}>
+              Open counter<span class="sr-only"> for extra round {extra.number}</span>
+            </button>
+          </li>}
         </ol>
       </>}
   </>;

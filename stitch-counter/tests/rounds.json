@@ -16,6 +16,13 @@
       "resume": "Pattern complete"
     },
     {
+      "name": "A round after the pattern, from Keep counting, is an extra round and no pattern row is current",
+      "pattern": "R1: 6 sc = 6\nR2: 12 sc = 12",
+      "position": { "round": 4, "count": 3 },
+      "rows": ["1:done", "2:done"],
+      "resume": "R4, extra round 2 after the pattern, stitch 3 of 24"
+    },
+    {
       "name": "A gap round with no pattern line leaves no current row and uses the default target",
       "pattern": "R1: 6 sc = 6\nR3: 12 sc = 12",
       "position": { "round": 2, "count": 4 },

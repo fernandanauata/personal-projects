@@ -4,6 +4,7 @@ import type { Project } from '../backup.ts';
 import { focusAfterRoundChange, getProgress, lastPatternRound } from '../counter.ts';
 import type { CounterAction } from '../counter.ts';
 import { inactive } from '../inactive.ts';
+import { extraRound } from '../rounds.ts';
 import { useScreenWakeLock } from '../wakeLock.ts';
 
 interface Props {
@@ -23,7 +24,8 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
   }, []);
   const list = useRef<HTMLOListElement>(null);
   const { round, count } = project.position;
-  const { target, remaining, overage, patternRound, currentGroup, patternFinished, pastPattern } = getProgress(project);
+  const { target, remaining, overage, patternRound, currentGroup, patternFinished } = getProgress(project);
+  const extra = extraRound(project);
   const finishedPanel = useRef<HTMLDivElement>(null);
   // When a tap finishes the pattern, Add stitch goes away, so focus moves to the panel that replaces it.
   useEffect(() => {
@@ -100,7 +102,8 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
 
   return <>
     <h1>{project.name}</h1>
-    <p>Round {round}</p>
+    <p>Round {round}{extra && <> <span class="badge">Extra round {extra.number}</span></>}</p>
+    {extra && <p class="muted">Not part of the pattern, which ended at R{extra.lastPatternRound}.</p>}
     <output>{count} of {target} stitches</output>
     <p>{remaining} remaining{overage > 0 && `, ${overage} over target`}</p>
     {patternRound && <p style={{ overflowWrap: 'anywhere' }}>{patternRound.source}</p>}
@@ -138,7 +141,6 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
       {/* Below the list, so it never covers or moves the focused group. */}
       {unchecked && <p class="muted">{unchecked}</p>}
     </section>}
-    {pastPattern && <p class="muted">Extra round after the pattern</p>}
     <p class="cue" role="status">{completedRound !== null && !patternFinished && `Round ${completedRound} complete`}</p>
     {patternFinished
       ? <div class="add finished" ref={finishedPanel} tabIndex={-1}>

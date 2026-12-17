@@ -1,5 +1,5 @@
 import type { Preferences, Project, ResumePage } from './backup.ts';
-import { getProgress } from './counter.ts';
+import { getProgress, lastPatternRound } from './counter.ts';
 
 export type RoundStatus = 'done' | 'current' | 'upcoming';
 
@@ -29,11 +29,24 @@ export function roundRows(project: Project): RoundRow[] {
   }));
 }
 
-/** Where a project stopped, such as "R23, stitch 14 of 42". */
+/**
+ * The round being worked after the pattern ended with Keep counting, numbered from 1, or null.
+ * Such a round is not part of the pattern, so the screens mark it apart from the pattern rounds.
+ */
+export function extraRound(project: Project): { round: number; number: number; lastPatternRound: number; target: number } | null {
+  const { pastPattern, target } = getProgress(project);
+  if (!pastPattern) return null;
+  const last = lastPatternRound(project.settings);
+  return { round: project.position.round, number: project.position.round - last, lastPatternRound: last, target };
+}
+
+/** Where a project stopped, such as "R23, stitch 14 of 42", or "R7, extra round 1 after the pattern, stitch 3 of 24". */
 export function resumeText(project: Project): string {
   const { round, count } = project.position;
   const { target, patternFinished } = getProgress(project);
-  return patternFinished ? 'Pattern complete' : `R${round}, stitch ${count} of ${target}`;
+  if (patternFinished) return 'Pattern complete';
+  const extra = extraRound(project);
+  return `R${round}, ${extra ? `extra round ${extra.number} after the pattern, ` : ''}stitch ${count} of ${target}`;
 }
 
 /** The project and page to open at launch. Falls back to the first active project's Counter. */
