@@ -95,10 +95,27 @@ test('resume preferences are saved, exported and restored with a backup', async 
   db.close();
 });
 
-test('a backup without resume fields still imports, and bad resume fields are rejected', () => {
+test('a backup without resume fields still imports, and bad resume fields fall back to their defaults', () => {
   const old = { version: 2, projects: [], preferences: { sound: true, keepScreenAwake: false } };
-  assert.deepEqual(validateBackup(old).preferences, { sound: true, keepScreenAwake: false, lastProject: null, lastPage: 'Counter' });
-  for (const bad of [{ lastPage: 'Settings' }, { lastPage: 'Nowhere' }, { lastProject: 5 }, { lastPage: null }]) {
-    assert.throws(() => validateBackup({ ...old, preferences: { ...old.preferences, ...bad } }), /Invalid/);
+  const defaults = { sound: true, keepScreenAwake: false, lastProject: null, lastPage: 'Counter' };
+  assert.deepEqual(validateBackup(old).preferences, defaults);
+  for (const bad of [{ lastPage: 'Settings' }, { lastPage: 'Pieces' }, { lastProject: 5 }, { lastPage: null }, { lastProject: {} }]) {
+    assert.deepEqual(validateBackup({ ...old, preferences: { ...old.preferences, ...bad } }).preferences, defaults);
   }
+  assert.equal(validateBackup({ ...old, preferences: { ...old.preferences, lastProject: 'gone', lastPage: 'Nowhere' } }).preferences.lastProject, 'gone');
+  // Sound and keep awake are still required.
+  assert.throws(() => validateBackup({ ...old, preferences: { keepScreenAwake: false } }), /Invalid/);
+});
+
+test('saved preferences with a bad resume field still load', async () => {
+  const factory = new IDBFactory();
+  const db = await openCounterStorage(factory);
+  const write = new Promise((resolve) => {
+    const transaction = db.transaction('preferences', 'readwrite');
+    transaction.objectStore('preferences').put({ sound: true, keepScreenAwake: true, lastProject: 7, lastPage: 'Pieces' }, 'app');
+    transaction.oncomplete = resolve;
+  });
+  await write;
+  assert.deepEqual((await loadBackup(db)).preferences, { sound: true, keepScreenAwake: true, lastProject: null, lastPage: 'Counter' });
+  db.close();
 });

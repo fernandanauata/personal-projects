@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { announce, mountAnnouncer } from './announcer.ts';
 import { validateBackup } from './backup.ts';
 import type { Backup, Project, ResumePage } from './backup.ts';
+import { downloadJson } from './download.ts';
 import { inactive } from './inactive.ts';
 import { Counter } from './screens/Counter.tsx';
 import { resolveLaunch } from './rounds.ts';
@@ -10,7 +11,7 @@ import { Projects } from './screens/Projects.tsx';
 import { Rounds } from './screens/Rounds.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Setup } from './screens/Setup.tsx';
-import { createProject, loadBackup, openCounterStorage, replaceBackup, savePreference, savePreferences, saveProjectAction, whenWritesSettle } from './storage.ts';
+import { createProject, loadBackup, openCounterStorage, readRawData, replaceBackup, savePreference, savePreferences, saveProjectAction, whenWritesSettle } from './storage.ts';
 import { watchForUpdates } from './update.ts';
 
 type Page = ResumePage | 'Settings';
@@ -162,17 +163,9 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     setNotice('');
     setError('');
     try {
-      const backup = await loadBackup(db);
-      const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'crochet-counter-backup.json';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      say(`Backup downloaded as ${link.download}`);
+      const name = 'crochet-counter-backup.json';
+      downloadJson(await loadBackup(db), name);
+      say(`Backup downloaded as ${name}`);
     } catch {
       setError('Could not export the backup.');
     }
@@ -253,6 +246,35 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
   </main>;
 }
 
+/**
+ * Shown when the saved data cannot be opened. Nothing was changed, so offer a reload and a copy of
+ * the data exactly as saved, which a later fix can restore.
+ */
+function LoadError() {
+  const [message, setMessage] = useState('');
+  async function downloadRaw() {
+    const name = 'crochet-counter-raw-data.json';
+    let text: string;
+    try {
+      downloadJson(await readRawData(), name);
+      text = `Saved data downloaded as ${name}. Keep this file.`;
+    } catch {
+      text = 'Could not read the saved data. Nothing was changed.';
+    }
+    setMessage(text);
+    announce(text);
+  }
+  return <main>
+    <p role="alert">Could not load the saved projects. Nothing was changed.</p>
+    <p>Reload to try again. If this keeps happening, download a copy of the saved data and keep it.</p>
+    <div class="actions">
+      <button class="primary" onClick={() => location.reload()}>Reload</button>
+      <button onClick={() => void downloadRaw()}>Download saved data</button>
+    </div>
+    {message && <p class="notice">{message}</p>}
+  </main>;
+}
+
 const app = document.getElementById('app')!;
 mountAnnouncer();
 render(<p role="status">Loading counter…</p>, app);
@@ -264,7 +286,7 @@ async function start() {
 }
 
 void start().catch(() => {
-  render(<p role="alert">Could not load the saved projects. Reload the page to try again.</p>, app);
+  render(<LoadError />, app);
 });
 
 if (import.meta.env.PROD) watchForUpdates(`${import.meta.env.BASE_URL}sw.js`, () => showBanner('update'));

@@ -3,9 +3,10 @@ import test from 'node:test';
 import synthetic from './v1-backup.json' with { type: 'json' };
 import { IDBFactory } from 'fake-indexeddb';
 import {
-  createProject, databaseName, loadBackup, openCounterStorage, replaceBackup, savePreference, saveProjectAction, whenWritesSettle,
+  createProject, databaseName, loadBackup, openCounterStorage, readRawData, replaceBackup, savePreference, saveProjectAction, whenWritesSettle,
 } from '../src/storage.ts';
 import { createCounter, transition } from '../src/counter.ts';
+import { validateBackup } from '../src/backup.ts';
 import { parsePattern } from '../src/pattern.ts';
 
 const legacyKeys = (state, roundTargets = {}, roundGuides) => ({
@@ -397,4 +398,73 @@ test('the synthetic mid project version one backup migrates by import and by sch
   const upgraded = await openCounterStorage(factory);
   check(await loadBackup(upgraded));
   upgraded.close();
+});
+
+test('raw data reads every saved record when an upgrade was stopped, and changes nothing', async () => {
+  const factory = new IDBFactory();
+  const good = legacyKeys({ ...createCounter('p1', 'c1', 24), name: 'Good', notes: '', archived: false }, { 2: 10 });
+  const corrupt = { ...good, projectId: 'p2', counterId: 'c2', position: { round: 0, count: -1 }, history: 'no' };
+  await seed(factory, 2, [good, corrupt]);
+  await assert.rejects(openCounterStorage(factory));
+  const raw = await readRawData(factory);
+  assert.equal(raw.format, 'crochet-counter-raw-data');
+  assert.equal(raw.databaseVersion, 2);
+  assert.deepEqual(raw.stores.counters.map(({ key, value }) => [key, value.version]), [['c1', 1], ['c2', 1]]);
+  assert.deepEqual(raw.stores.counters[1].value, corrupt);
+  assert.deepEqual(raw.stores.preferences, [{ key: 'app', value: { sound: true, keepScreenAwake: false } }]);
+  // Reading changed nothing: the upgrade still stops in the same place.
+  await assert.rejects(openCounterStorage(factory));
+  assert.equal((await readRawData(factory)).databaseVersion, 2);
+});
+
+test('raw data with no saved database returns nothing and creates no database', async () => {
+  const factory = new IDBFactory();
+  const raw = await readRawData(factory);
+  assert.deepEqual([raw.databaseVersion, raw.stores], [0, {}]);
+  const db = await openCounterStorage(factory);
+  assert.equal(db.version, 3);
+  assert.equal((await loadBackup(db)).preferences.lastPage, 'Counter');
+  db.close();
+});
+
+test('imported rounds get the full check, while counting on data already saved keeps working', async () => {
+  const db = await openCounterStorage(new IDBFactory());
+  const project = await createProject(db, 'Strict');
+  const source = 'R1: (sc, inc) x2 = 6\nR2: 6 sc = 6';
+  const settings = { ...project.settings, pattern: { source, rounds: parsePattern(source).rounds } };
+  await saveProjectAction(db, project.counterId, { type: 'setup', name: project.name, notes: '', settings });
+  const backup = JSON.parse(JSON.stringify(await loadBackup(db)));
+  assert.equal(validateBackup(backup).projects.length, 1);
+  const broken = (change) => {
+    const copy = structuredClone(backup);
+    change(copy.projects[0].settings.pattern.rounds[0], copy.projects[0].settings.pattern);
+    return copy;
+  };
+  const cases = [
+    (round) => { delete round.checkboxes[0].label; },
+    (round) => { delete round.source; },
+    (round) => { round.checkboxes[0].made = 5; },
+    (round) => { round.checkboxes[1].repeatNumber = 3; },
+    (round) => { delete round.checkboxes[0].repeatCount; },
+    (round) => { round.round = 10000; },
+    (_round, pattern) => { pattern.rounds = Array.from({ length: 501 }, (_, index) => ({ ...pattern.rounds[1], round: index + 1 })); },
+  ];
+  for (const change of cases) assert.throws(() => validateBackup(broken(change)), /Invalid/);
+
+  // A project saved with a round the full check would refuse still counts and undoes.
+  const lenient = broken((round) => { delete round.checkboxes[0].label; });
+  await replaceBackup(db, backup);
+  const write = new Promise((resolve) => {
+    const transaction = db.transaction('counters', 'readwrite');
+    transaction.objectStore('counters').put(lenient.projects[0]);
+    transaction.oncomplete = resolve;
+  });
+  await write;
+  assert.equal((await saveProjectAction(db, project.counterId, { type: 'add' })).project.position.count, 1);
+  assert.equal((await saveProjectAction(db, project.counterId, { type: 'undo' })).project.position.count, 0);
+  // Setup with the same bad rounds is refused, and the saved data stays.
+  const bad = { ...settings, pattern: lenient.projects[0].settings.pattern };
+  await assert.rejects(saveProjectAction(db, project.counterId, { type: 'setup', name: 'Strict', notes: '', settings: bad }));
+  assert.equal((await loadCounter(db)).settings.pattern.rounds[0].checkboxes[0].label, undefined);
+  db.close();
 });

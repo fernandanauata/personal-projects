@@ -71,6 +71,61 @@ export function openCounterStorage(factory: IDBFactory = indexedDB, onVersionCha
   });
 }
 
+export interface RawData {
+  format: 'crochet-counter-raw-data';
+  /** 0 when there is no saved data. */
+  databaseVersion: number;
+  exportedAt: string;
+  /** Every record of every store, exactly as saved, with its key. */
+  stores: Record<string, { key: IDBValidKey; value: unknown }[]>;
+}
+
+/**
+ * Reads every store as saved, without upgrading or checking anything. This is the way out when the
+ * saved data cannot be opened, for example after an upgrade was stopped to keep the data safe.
+ * It never creates a database.
+ */
+export function readRawData(factory: IDBFactory = indexedDB): Promise<RawData> {
+  return new Promise((resolve, reject) => {
+    const data: RawData = { format: 'crochet-counter-raw-data', databaseVersion: 0, exportedAt: new Date().toISOString(), stores: {} };
+    let missing = false;
+    // Opening without a version keeps the saved version. A missing database is not created.
+    const request = factory.open(databaseName);
+    request.onupgradeneeded = () => {
+      missing = true;
+      request.transaction!.abort();
+    };
+    request.onerror = () => (missing ? resolve(data) : reject(request.error));
+    request.onsuccess = () => {
+      const db = request.result;
+      data.databaseVersion = db.version;
+      const names = [...db.objectStoreNames];
+      if (!names.length) {
+        db.close();
+        resolve(data);
+        return;
+      }
+      const transaction = db.transaction(names, 'readonly');
+      for (const name of names) {
+        const store = transaction.objectStore(name);
+        const keys = store.getAllKeys();
+        const values = store.getAll();
+        values.onsuccess = () => {
+          data.stores[name] = values.result.map((value, index) => ({ key: keys.result[index], value }));
+        };
+      }
+      transaction.oncomplete = () => {
+        db.close();
+        resolve(data);
+      };
+      transaction.onabort = () => {
+        db.close();
+        reject(transaction.error);
+      };
+    };
+  });
+}
+
 let openWrites = 0;
 let idle: (() => void)[] = [];
 
@@ -218,7 +273,8 @@ export function saveProjectAction(db: IDBDatabase, id: string, action: ProjectAc
           completedRound = next.completedRound;
         }
       }
-      if (!validProject(project)) return transaction.abort();
+      // A new pattern from Setup gets the full check. Counting keeps the light one, so it is never refused.
+      if (!validProject(project, action.type === 'setup')) return transaction.abort();
       if (project !== previous) store.put(project);
       result({ project, completedRound });
     };

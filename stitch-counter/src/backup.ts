@@ -1,6 +1,6 @@
 import { isPositiveInteger } from './counter.ts';
 import type { CounterState, Position } from './counter.ts';
-import { MAX_INPUT_CHARS, parsePattern } from './pattern.ts';
+import { MAX_CHECKBOXES, MAX_INPUT_CHARS, MAX_ROUND_NUMBER, MAX_ROUNDS, parsePattern } from './pattern.ts';
 import type { PatternRound } from './pattern.ts';
 
 export interface Project extends CounterState {
@@ -21,13 +21,16 @@ export interface Preferences {
   lastPage: ResumePage;
 }
 
-/** Fills the resume fields that data saved before C5 does not have. Returns null for an unusable record. */
+/**
+ * Returns null for an unusable record. Resume is only a convenience, so a missing, unknown or bad
+ * resume field falls back to its default instead: no remembered project, and the Counter page.
+ * This also covers data saved before C5 and pages a later version may add.
+ */
 export function normalizePreferences(value: unknown): Preferences | null {
   if (!record(value) || typeof value.sound !== 'boolean' || typeof value.keepScreenAwake !== 'boolean') return null;
-  const { lastProject = null, lastPage = 'Counter' } = value;
-  if ((lastProject !== null && typeof lastProject !== 'string')
-    || !(resumePages as readonly unknown[]).includes(lastPage)) return null;
-  return { sound: value.sound, keepScreenAwake: value.keepScreenAwake, lastProject, lastPage: lastPage as ResumePage };
+  const lastProject = typeof value.lastProject === 'string' ? value.lastProject : null;
+  const lastPage = (resumePages as readonly unknown[]).includes(value.lastPage) ? value.lastPage as ResumePage : 'Counter';
+  return { sound: value.sound, keepScreenAwake: value.keepScreenAwake, lastProject, lastPage };
 }
 
 export interface Backup {
@@ -102,7 +105,32 @@ function validRound(value: unknown): value is PatternRound {
   return previous === value.total;
 }
 
-export function validProject(value: unknown): value is Project {
+function count(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
+ * The full check for rounds that come from outside the app, such as an imported backup. It covers
+ * every field the screens read, so a hand edited file cannot show "undefined" or a wrong count.
+ */
+function strictRound(value: PatternRound): boolean {
+  if (value.round > MAX_ROUND_NUMBER || typeof value.source !== 'string' || value.checkboxes.length > MAX_CHECKBOXES) return false;
+  let previous = 0;
+  return value.checkboxes.every((box: unknown) => {
+    if (!record(box) || typeof box.label !== 'string' || !box.label.trim() || !positive(box.made)
+      || box.end !== previous + box.made || !count(box.itemIndex)
+      || !positive(box.repeatNumber) || !positive(box.repeatCount) || box.repeatNumber > box.repeatCount) return false;
+    previous = box.end as number;
+    return true;
+  });
+}
+
+/**
+ * Checks a version 2 project. The light check runs on every save, so a stricter rule added later can
+ * never block counting on data already on the phone. Strict adds the full round check, for imports
+ * and Setup saves.
+ */
+export function validProject(value: unknown, strict = false): value is Project {
   if (!record(value) || value.version !== 2
     || typeof value.projectId !== 'string' || !value.projectId.trim()
     || typeof value.counterId !== 'string' || !value.counterId.trim()
@@ -118,6 +146,7 @@ export function validProject(value: unknown): value is Project {
   if (!record(pattern) || typeof pattern.source !== 'string' || !Array.isArray(pattern.rounds)
     || !pattern.rounds.every(validRound)) return false;
   const rounds = pattern.rounds as PatternRound[];
+  if (strict && (rounds.length > MAX_ROUNDS || !rounds.every(strictRound))) return false;
   return new Set(rounds.map(({ round }) => round)).size === rounds.length;
 }
 
@@ -170,12 +199,12 @@ export function migrateProject(project: LegacyProject): Project {
 }
 
 /** Returns the version 2 project for a valid version 1 or version 2 record, otherwise null. */
-export function upgradeProject(value: unknown): Project | null {
+export function upgradeProject(value: unknown, strict = false): Project | null {
   if (validLegacyProject(value)) {
     const upgraded = migrateProject(value);
-    return validProject(upgraded) ? upgraded : null;
+    return validProject(upgraded, strict) ? upgraded : null;
   }
-  return validProject(value) ? value : null;
+  return validProject(value, strict) ? value : null;
 }
 
 export function validateBackup(value: unknown): Backup {
@@ -191,7 +220,7 @@ export function validateBackup(value: unknown): Backup {
   const wanted = value.version;
   const projects: Project[] = [];
   for (const entry of value.projects) {
-    const project = record(entry) && entry.version === wanted ? upgradeProject(entry) : null;
+    const project = record(entry) && entry.version === wanted ? upgradeProject(entry, true) : null;
     if (!project) throw new Error('Invalid or unsupported backup');
     projects.push(project);
   }
