@@ -73,6 +73,24 @@ test('commits rapid actions in the order they were submitted', async () => {
   db.close();
 });
 
+test('rapid taps sent together on the last stitch of a pattern save one stitch and one Undo step', async () => {
+  const db = await openCounterStorage(new IDBFactory());
+  const project = await createProject(db, 'Last stitch');
+  const source = 'R1: 2 sc = 2';
+  const settings = { ...project.settings, pattern: { source, rounds: parsePattern(source).rounds } };
+  await saveProjectAction(db, project.counterId, { type: 'setup', name: project.name, notes: '', settings });
+  await saveProjectAction(db, project.counterId, { type: 'add' });
+  const results = await Promise.all([1, 2, 3].map(() => saveProjectAction(db, project.counterId, { type: 'add' })));
+  assert.deepEqual(results.map(({ project: { position } }) => position.count), [2, 2, 2]);
+  assert.deepEqual(results.map(({ completedRound }) => completedRound), [1, null, null]);
+  const saved = await loadCounter(db);
+  assert.deepEqual(saved.position, { round: 1, count: 2 });
+  assert.deepEqual(saved.history.at(-1), { round: 1, count: 1 });
+  const undone = await saveProjectAction(db, project.counterId, { type: 'undo' });
+  assert.deepEqual(undone.project.position, { round: 1, count: 1 });
+  db.close();
+});
+
 test('an aborted save leaves the last committed state and allows the next action', async () => {
   const db = await openCounterStorage(new IDBFactory());
   const { counterId } = await createProject(db, 'Save rollback');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fixtures from './transitions.json' with { type: 'json' };
-import { createCounter, getProgress, transition } from '../src/counter.ts';
+import { createCounter, focusAfterRoundChange, getProgress, transition } from '../src/counter.ts';
 import { parsePattern } from '../src/pattern.ts';
 
 function counter(defaultTarget = 24) {
@@ -168,4 +168,22 @@ test('The last pattern round stays finished instead of starting an extra round',
     target: 24, remaining: 24, overage: 0, patternRound: null, currentGroup: -1, patternFinished: false, pastPattern: true,
   });
   assert.equal(getProgress(createCounter('p', 'c', 24)).pastPattern, false);
+});
+
+test('Rapid taps past the end of the pattern leave one Undo step back into the last round', () => {
+  let state = withPattern('R1: (sc, inc) x2 = 6', { round: 1, count: 5 });
+  for (let tap = 0; tap < 4; tap++) state = transition(state, { type: 'add' }).state;
+  assert.deepEqual(state.position, { round: 1, count: 6 });
+  assert.equal(state.history.length, 1);
+  assert.equal(getProgress(state).overage, 0);
+  state = transition(state, { type: 'undo' }).state;
+  assert.deepEqual(state.position, { round: 1, count: 5 });
+  assert.equal(getProgress(state).patternFinished, false);
+});
+
+test('Focus moves after a round change only when a group check caused it', () => {
+  assert.equal(focusAfterRoundChange(true, true), 'group');
+  assert.equal(focusAfterRoundChange(true, false), 'add');
+  assert.equal(focusAfterRoundChange(false, true), null);
+  assert.equal(focusAfterRoundChange(false, false), null);
 });

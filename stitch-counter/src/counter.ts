@@ -105,6 +105,16 @@ function move(state: CounterState, position: Position, completedRound: number | 
   };
 }
 
+/**
+ * Where focus goes after the round changes. A group check that finishes a round moves focus to the
+ * new round's current group, or to Add stitch when that round has no checklist. Other actions keep
+ * focus on the control that was pressed, since it is still on screen.
+ */
+export function focusAfterRoundChange(fromChecklist: boolean, hasCurrentGroup: boolean): 'group' | 'add' | null {
+  if (!fromChecklist) return null;
+  return hasCurrentGroup ? 'group' : 'add';
+}
+
 export function transition(state: CounterState, action: CounterAction): Transition {
   const { position, history, settings } = state;
   const { round, count } = position;
@@ -115,7 +125,9 @@ export function transition(state: CounterState, action: CounterAction): Transiti
     case 'addBatch':
     case 'checkGroup': {
       if (count === Number.MAX_SAFE_INTEGER) return unchanged;
-      const { target, remaining, patternRound, currentGroup } = getProgress(state);
+      const { target, remaining, patternRound, currentGroup, patternFinished } = getProgress(state);
+      // A finished pattern stops counting until Keep counting, so a quick second tap on the last stitch adds nothing.
+      if (patternFinished) return unchanged;
       let nextCount = count + 1;
       if (action.type === 'addBatch') {
         if (action.round !== round || remaining === 0) return unchanged;

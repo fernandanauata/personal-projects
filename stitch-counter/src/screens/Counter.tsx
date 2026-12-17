@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { announce } from '../announcer.ts';
 import type { Project } from '../backup.ts';
-import { getProgress, lastPatternRound } from '../counter.ts';
+import { focusAfterRoundChange, getProgress, lastPatternRound } from '../counter.ts';
 import type { CounterAction } from '../counter.ts';
 import { inactive } from '../inactive.ts';
 import { useScreenWakeLock } from '../wakeLock.ts';
@@ -49,9 +49,23 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
   }, [round, currentGroup]);
   const countingDone = remaining === 0;
   const [unchecked, setUnchecked] = useState('');
+  const addButton = useRef<HTMLButtonElement>(null);
+  // The round a group check was pressed in. If that check finishes the round, the pressed row goes away.
+  const checkedIn = useRef<number | null>(null);
+  const shownRound = useRef(round);
+  useEffect(() => {
+    if (shownRound.current === round) return;
+    const fromChecklist = checkedIn.current === shownRound.current;
+    shownRound.current = round;
+    checkedIn.current = null;
+    const target = focusAfterRoundChange(fromChecklist, currentGroup >= 0);
+    const element = target === 'group' ? list.current?.querySelector<HTMLElement>('[data-current]') : target === 'add' ? addButton.current : null;
+    element?.focus({ preventScroll: true });
+  }, [round]);
 
   function act(action: CounterAction) {
     setUnchecked('');
+    if (action.type !== 'checkGroup') checkedIn.current = null;
     return save(action);
   }
 
@@ -101,13 +115,17 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
             box.repeatCount > 1 ? `${box.repeatNumber} of ${box.repeatCount}` : '',
             current && count > start ? `${count - start} of ${box.made} st` : `${box.made} st`,
           ].filter(Boolean).join(', ');
-          return <li key={index}>
+          // Keyed by round too, so a row from the finished round never carries focus into the next one.
+          return <li key={`${round}:${index}`}>
             <button role="checkbox" aria-checked={done} {...inactive(!done && !current, 'why-group')}
               class={done ? 'done' : current ? 'current' : ''}
               data-current={current ? 'true' : undefined}
               onClick={() => {
                 if (done) void uncheck(index);
-                else if (current) void add({ type: 'checkGroup', round, index });
+                else if (current) {
+                  checkedIn.current = round;
+                  void add({ type: 'checkGroup', round, index });
+                }
               }}>
               <span aria-hidden="true">{done ? '\u2713' : ''}</span>
               <span>{box.label}</span>
@@ -127,7 +145,7 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
         <strong>Pattern complete</strong>
         <span>All {lastPatternRound(project.settings)} rounds done</span>
       </div>
-      : <button class="add" onClick={() => void add({ type: 'add' })}>
+      : <button class="add" ref={addButton} onClick={() => void add({ type: 'add' })}>
         <span key={tick} class={tick ? 'tap' : ''}>Add stitch</span>
       </button>}
     <div class="actions">

@@ -109,6 +109,21 @@
         { "action": { "type": "undo" }, "round": 7, "count": 17, "target": 19, "completedRound": null },
         { "action": { "type": "uncheckGroup", "round": 7, "index": 0 }, "round": 7, "count": 0, "target": 19, "completedRound": null }
       ]
+    },
+    {
+      "name": "A second tap on the last stitch of the pattern adds nothing, and one Undo reopens the round",
+      "defaultTarget": 24,
+      "pattern": "R1: 2 st\nR2: 2 st",
+      "position": { "round": 2, "count": 1 },
+      "autoAdvance": true,
+      "steps": [
+        { "action": { "type": "add" }, "round": 2, "count": 2, "target": 2, "completedRound": 2 },
+        { "action": { "type": "add" }, "round": 2, "count": 2, "target": 2, "completedRound": null },
+        { "action": { "type": "addBatch", "round": 2 }, "round": 2, "count": 2, "target": 2, "completedRound": null },
+        { "action": { "type": "checkGroup", "round": 2, "index": 0 }, "round": 2, "count": 2, "target": 2, "completedRound": null },
+        { "action": { "type": "undo" }, "round": 2, "count": 1, "target": 2, "completedRound": null },
+        { "action": { "type": "add" }, "round": 2, "count": 2, "target": 2, "completedRound": 2 }
+      ]
     }
   ]
 }
