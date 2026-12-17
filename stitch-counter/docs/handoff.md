@@ -27,7 +27,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 </tbody>
 </table>
 
-`AGENTS.md` holds the working rules and `CLAUDE.md` imports them. See the [usability log](usability%2Dlog.md) and [future features](future%2Dfeatures.md) in `docs/`.
+`AGENTS.md` holds the working rules and `CLAUDE.md` imports them. See the [usability log](usability%2Dlog.md), [future features](future%2Dfeatures.md), the phased [roadmap](roadmap.md) and the [native apps](native%2Dapps.md) plan in `docs/`.
 
 ## Context budget
 
@@ -549,6 +549,10 @@ Reported December 16, 2026 from the phone: `R1. 4sc in MR R2. (1sc, inc)*2 (6)` 
 All 87 tests, TypeScript checking and the production build passed, with 3 new: period headers including a range, a round named inside a note, and two rounds on one line in `tests/pattern.json`. The pasted text parses as R1 to R4 with totals 4, 6, 8 and 10 once R2 starts its own line. Actual context growth was unavailable.
 
 **Deployed December 16, 2026.** Both this fix and Pattern complete stays put were committed as `f0a8471` and `9384743`, pushed, and deployed. The live build serves `9384743`. On iPhone, the user pasted R1 to R4 with periods, R2 on its own line, and it parsed with no errors. The Pattern complete panel has not been checked on the phone yet. Next is count announcements, which will be v1.6.
+
+### Feature planning · December 16, 2026
+
+Planning only, no app code. The user shared 25 App Store screenshots from three counter apps and asked for a PDF pattern translator that builds the whole project with pieces and rounds. Future features was regrouped and extended, with Ravelry marked not planned. The new [roadmap](roadmap.md) orders the work as A (C5, C6), P pieces, T translator, D counting comfort, E project life, V pattern viewer, G tools and stash, then H native. [Native apps](native%2Dapps.md) recommends wrapping the web app with Capacitor on iPhone first. All 87 tests still pass, and no code changed. Actual context growth was unavailable. The translator stays a plan, on hold until the app is monetized or a free model can read patterns. Next is C5 as planned.
 
 ## Future feature: pattern import
 
