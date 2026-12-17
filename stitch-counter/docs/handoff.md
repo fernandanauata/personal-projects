@@ -22,7 +22,7 @@ Phase 0 committed the planning files on `main`. Session 1a delivered the first r
 <tr><td>C3 · Setup paste</td><td>Complete, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C4 · Counter checklist</td><td>Complete, not deployed, migration gate passed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
 <tr><td>C5 · Rounds list and resume</td><td>Committed as 648da7a, not pushed, not deployed</td><td>10,000 context tokens</td><td>Unavailable</td></tr>
-<tr><td>C6 · Review and field trial</td><td>Review complete, iPhone trial pending</td><td>Unbudgeted</td><td>Unavailable</td></tr>
+<tr><td>C6 · Review and field trial</td><td>Review and fixes committed, not pushed, iPhone trial pending</td><td>Unbudgeted</td><td>Unavailable</td></tr>
 <tr><td>2 · Apple Watch</td><td>Outline</td><td>2 to 3 sessions</td><td>Pending</td></tr>
 <tr><td>3 · ESP32</td><td>Outline</td><td>3 to 5 sessions</td><td>Pending</td></tr>
 </tbody>
@@ -428,7 +428,43 @@ All 97 tests, TypeScript checking and the production build passed. Actual contex
 10. Close the app fully, reopen it, and check the project, page and count. Check Projects shows where you stopped.
 11. Note any wording you had to edit by hand.
 
-**Next step.** The user runs the field trial. Then decide which findings to fix, with findings 1 and 2 first. Ask before committing this handoff update. C5 is one commit ahead of origin and not deployed.
+**Next step at review time.** The user runs the field trial. Then decide which findings to fix, with findings 1 and 2 first. Ask before committing this handoff update. C5 is one commit ahead of origin and not deployed.
+
+### Session C6 fixes
+
+Built December 16, 2026 at the user's request, in five commits, none pushed or deployed. Findings 1 to 7 and 9 are fixed. Finding 8 stays in v1.6.
+
+* **Counting (findings 1 and 2).** `transition` ignores `add`, `addBatch` and `checkGroup` once the last pattern round is finished, so a quick double tap on the last stitch adds nothing and one Undo reopens the round. Group rows are keyed by round and index. When a group check finishes a round, focus moves to the new round's current group, or to Add stitch when that round has no checklist (`focusAfterRoundChange` in `src/counter.ts`). A check that does not finish the round still keeps focus on the checked group, as approved. Finishing the pattern still focuses the Pattern complete panel.
+* **Pattern wording (finding 3).** New forms: `[sc, inc] x6` (square brackets holding stitches and followed by a repeat are a group, other brackets stay notes), `in magic ring`, `into MR`, `in a magic loop`, a count after the stitch (`sc 6`, `inc 6`), `hdc2tog` and `dc2tog`, and one period at the end of a line or before the total. `6 sc around` is 6 sc. `sc around (18)` and `inc in each st around (12)` take the count from the total and must be the only item. Forms that would need a guess are errors: `sc around` with no total, `2 sc in each st` (an increase, not 2 sc), `6 sc 6`, a total `around` cannot make, and `around` beside other items. Every new form was an error before, so no line that parsed before changes. The 94 round lines in the local pattern samples parse exactly as before.
+* **Data safety (findings 4, 5 and 7).** The load error now offers Reload and Download saved data. `readRawData` reads every store as saved, with keys, without upgrading or creating a database. The app cannot import that file yet. A missing, bad or unknown `lastProject` or `lastPage` now falls back to null and Counter, at load and at import, which supersedes the C5 rule that rejected them. Sound and keep awake are still required. Imports and Setup saves check every round field the screens read (label, made, end, repeat numbers, source, round and checkbox limits). Counting keeps the light check, so data already on the phone can never be refused.
+* **Fixtures (finding 6).** `tests/pattern.json`, `tests/transitions.json` and the new `tests/rounds.json` cover the cases listed in the review. Transition steps can check `patternFinished`, `pastPattern` and `history`. `tests/FIXTURES.md` explains each format for the ports.
+* **Extra rounds (finding 9).** Counter shows an "Extra round 1" badge and "Not part of the pattern, which ended at R6." Rounds lists the extra round in its own row below the pattern. Projects reads "R7, extra round 1 after the pattern, stitch 3 of 24".
+
+All 133 tests (36 new), TypeScript checking and the production build passed. In the browser pane at the Pages path, keyboard checks moved focus to R2's current group after finishing R1, and to Add stitch after finishing a round followed by one with no line. Two scripted clicks on the last stitch stopped at 4 of 4 with focus on the panel. Undo, Keep counting, the extra round badge, the Rounds row and the Projects text matched, with no console errors. Not checked: the load error screen in a browser (covered by tests only), VoiceOver, and a real iPhone. A test project "C6 focus check" was left in the dev origin's local data. Actual context growth was unavailable.
+
+**Open decisions for the user.**
+
+* Restoring the saved data file needs a later session. Should Import accept it?
+* "All N rounds done" uses the highest round number, so a pattern with a gap (R1, R2, R4) says "All 4 rounds". This was there before C6.
+* Still unsupported: `6 times` repeats, `ch` and `sl st` as steps, `sc in next 3 st`, `2 sc in next st`, and a total in square brackets such as `[18]`, which stays an unchecked note.
+* Whether a group check that does not finish the round should move focus to the next group.
+* Bump the version label to v1.6 now or with count announcements.
+
+**Field trial checklist with expected results.** Export a backup first and keep it.
+
+1. Paste one piece of a real pattern into a new project. Expected: Setup previews every round. Each failing line names its line number and says what to write. Note any you had to rewrite.
+2. Tap Add stitch a few times. Expected: the count, the current group's outline and "N of M st" inside it all agree.
+3. Check two groups, then Undo once. Expected: the count returns to the end of the first group, and the second group is current again.
+4. Tap an earlier done group. Expected: it and every later group clear, and "Groups 2 to 4 unchecked" (or "Group 2 unchecked") shows below the list.
+5. Finish a round by checking its last group. Expected: "Round N complete" shows, the next round opens at 0, and the highlight is on its first group (or Add stitch when it has no checklist).
+6. Undo right after that. Expected: back on the earlier round, at the start of its last group.
+7. Open Rounds. Expected: done rounds have a check mark, the current round has an arrow and Open counter, later rounds are dotted.
+8. On the last round, double tap the last stitch. Expected: "Pattern complete, All N rounds done" replaces Add stitch, with 0 remaining and nothing over target.
+9. Undo once. Expected: the last round reopens one stitch (or one group) before its end. Finish it again.
+10. Press Keep counting. Expected: "Round N" with an "Extra round 1" badge and "Not part of the pattern, which ended at R…". Rounds shows it in its own row. One Undo returns to the Pattern complete panel.
+11. Close the app fully and reopen it. Expected: the same project and page reopen with the same count. Projects shows where you stopped, such as "R7, extra round 1 after the pattern, stitch 0 of 24" or "Pattern complete".
+
+**Next step.** The user reviews the commits, then decides when to push and deploy. Then the field trial on iPhone with the checklist above.
 
 ### Follow up · Total in parentheses
 
