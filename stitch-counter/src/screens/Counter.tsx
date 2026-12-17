@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { announce } from '../announcer.ts';
 import type { Project } from '../backup.ts';
-import { getProgress } from '../counter.ts';
+import { getProgress, lastPatternRound } from '../counter.ts';
 import type { CounterAction } from '../counter.ts';
 import { inactive } from '../inactive.ts';
 import { useScreenWakeLock } from '../wakeLock.ts';
@@ -23,7 +23,14 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
   }, []);
   const list = useRef<HTMLOListElement>(null);
   const { round, count } = project.position;
-  const { target, remaining, overage, patternRound, currentGroup, patternComplete } = getProgress(project);
+  const { target, remaining, overage, patternRound, currentGroup, patternFinished, pastPattern } = getProgress(project);
+  const finishedPanel = useRef<HTMLDivElement>(null);
+  // When a tap finishes the pattern, Add stitch goes away, so focus moves to the panel that replaces it.
+  useEffect(() => {
+    if (!patternFinished || completedRound === null) return;
+    finishedPanel.current?.focus();
+    announce(`Pattern complete. All ${lastPatternRound(project.settings)} rounds done.`);
+  }, [patternFinished, completedRound, tick]);
 
   const boxes = patternRound?.checkboxes ?? [];
   // Keep the current group in view by scrolling the list only, never the page. Focus stays put.
@@ -113,17 +120,22 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
       {/* Below the list, so it never covers or moves the focused group. */}
       {unchecked && <p class="muted">{unchecked}</p>}
     </section>}
-    {patternComplete && <p class="success">Pattern complete</p>}
-    <p class="cue" role="status">{completedRound !== null && `Round ${completedRound} complete`}</p>
-    <button class="add" onClick={() => void add({ type: 'add' })}>
-      <span key={tick} class={tick ? 'tap' : ''}>Add stitch</span>
-    </button>
+    {pastPattern && <p class="muted">Extra round after the pattern</p>}
+    <p class="cue" role="status">{completedRound !== null && !patternFinished && `Round ${completedRound} complete`}</p>
+    {patternFinished
+      ? <div class="add finished" ref={finishedPanel} tabIndex={-1}>
+        <strong>Pattern complete</strong>
+        <span>All {lastPatternRound(project.settings)} rounds done</span>
+      </div>
+      : <button class="add" onClick={() => void add({ type: 'add' })}>
+        <span key={tick} class={tick ? 'tap' : ''}>Add stitch</span>
+      </button>}
     <div class="actions">
-      <button {...inactive(countingDone, 'why-batch')} onClick={() => { if (!countingDone) void add({ type: 'addBatch', round }); }}>
+      {!patternFinished && <button {...inactive(countingDone, 'why-batch')} onClick={() => { if (!countingDone) void add({ type: 'addBatch', round }); }}>
         {remaining > 0 && remaining < 10 ? `Add remaining ${remaining}` : '+10 stitches'}
-      </button>
+      </button>}
       <button {...inactive(!project.history.length, 'why-undo')} onClick={() => { if (project.history.length) void act({ type: 'undo' }); }}>Undo</button>
-      <button onClick={() => void act({ type: 'nextRound' })}>Next round</button>
+      <button onClick={() => void act({ type: 'nextRound' })}>{patternFinished ? 'Keep counting' : 'Next round'}</button>
       <button {...inactive(!count, 'why-reset')} onClick={() => {
         if (count && window.confirm('Reset the current round to zero stitches?')) void act({ type: 'resetRound' });
       }}>Reset round</button>

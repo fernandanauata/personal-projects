@@ -72,10 +72,14 @@ export function currentGroupIndex(patternRound: PatternRound, count: number): nu
   return patternRound.checkboxes.findIndex((box) => box.end > count);
 }
 
+export function lastPatternRound(settings: CounterSettings): number {
+  return settings.pattern?.rounds.reduce((last, entry) => Math.max(last, entry.round), 0) ?? 0;
+}
+
 export function getProgress({ position, settings }: CounterState) {
   const patternRound = patternRoundAt(settings, position.round);
   const target = patternRound?.total ?? settings.defaultTarget;
-  const lastPatternRound = settings.pattern?.rounds.reduce((last, entry) => Math.max(last, entry.round), 0) ?? 0;
+  const last = lastPatternRound(settings);
   return {
     target,
     remaining: Math.max(0, target - position.count),
@@ -83,8 +87,10 @@ export function getProgress({ position, settings }: CounterState) {
     patternRound,
     /** The group that checking a group would complete, or -1. */
     currentGroup: patternRound ? currentGroupIndex(patternRound, position.count) : -1,
-    /** True once the position is past the last round of a saved pattern. */
-    patternComplete: lastPatternRound > 0 && position.round > lastPatternRound,
+    /** True when the last pattern round has reached its total. Counting stops here until Keep counting. */
+    patternFinished: patternRound !== null && position.round === last && position.count >= target,
+    /** True once the position is past the last round of a saved pattern, after Keep counting. */
+    pastPattern: last > 0 && position.round > last,
   };
 }
 
@@ -120,7 +126,8 @@ export function transition(state: CounterState, action: CounterAction): Transiti
         nextCount = patternRound.checkboxes[currentGroup].end;
       }
       const completedRound = nextCount === target ? round : null;
-      const advances = patternRound !== null || settings.autoAdvance;
+      // A pattern round always advances, except the last one, which stays put to show the pattern is finished.
+      const advances = patternRound !== null ? round !== lastPatternRound(settings) : settings.autoAdvance;
       const nextPosition = completedRound !== null && advances && round < Number.MAX_SAFE_INTEGER
         ? { round: round + 1, count: 0 }
         : { round, count: nextCount };

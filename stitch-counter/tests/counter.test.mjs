@@ -54,7 +54,7 @@ test('New state has stable IDs and a versioned round one position', () => {
     settings: { defaultTarget: 24, autoAdvance: false, pattern: null },
   });
   assert.deepEqual(getProgress(state), {
-    target: 24, remaining: 24, overage: 0, patternRound: null, currentGroup: -1, patternComplete: false,
+    target: 24, remaining: 24, overage: 0, patternRound: null, currentGroup: -1, patternFinished: false, pastPattern: false,
   });
 });
 
@@ -130,7 +130,7 @@ function withPattern(source, position, autoAdvance = false) {
 }
 
 test('Undo after the last group returns to that group\'s start and checkGroup rejects stale taps', () => {
-  const state = withPattern('R7: (5 sc, inc) x3 = 21', { round: 7, count: 14 });
+  const state = withPattern('R7: (5 sc, inc) x3 = 21\nR8: 21 st', { round: 7, count: 14 });
   assert.equal(getProgress(state).currentGroup, 2);
   assert.strictEqual(transition(state, { type: 'checkGroup', round: 7, index: 1 }).state, state);
   assert.strictEqual(transition(state, { type: 'checkGroup', round: 6, index: 2 }).state, state);
@@ -149,15 +149,23 @@ test('Without a pattern round, checkGroup does nothing', () => {
   assert.strictEqual(transition(state, { type: 'checkGroup', round: 1, index: 0 }).state, state);
 });
 
-test('Counter shows Pattern complete after the last pattern round and keeps counting plainly', () => {
+test('The last pattern round stays finished instead of starting an extra round', () => {
   let state = withPattern('R1: 2 st\nR2: 1 st', { round: 2, count: 0 });
-  assert.equal(getProgress(state).patternComplete, false);
-  state = transition(state, { type: 'add' }).state;
-  assert.deepEqual(state.position, { round: 3, count: 0 });
-  assert.deepEqual(getProgress(state), {
-    target: 24, remaining: 24, overage: 0, patternRound: null, currentGroup: -1, patternComplete: true,
+  state = { ...state, settings: { ...state.settings, autoAdvance: true } };
+  assert.equal(getProgress(state).patternFinished, false);
+  const done = transition(state, { type: 'add' });
+  assert.equal(done.completedRound, 2);
+  assert.deepEqual(done.state.position, { round: 2, count: 1 });
+  assert.equal(getProgress(done.state).patternFinished, true);
+  assert.equal(getProgress(done.state).pastPattern, false);
+  // Batches and checks cannot go past the total.
+  assert.strictEqual(transition(done.state, { type: 'addBatch', round: 2 }).state, done.state);
+  assert.deepEqual(transition(done.state, { type: 'undo' }).state.position, { round: 2, count: 0 });
+  // Keep counting starts a plain round with the default target.
+  const extra = transition(done.state, { type: 'nextRound' }).state;
+  assert.deepEqual(extra.position, { round: 3, count: 0 });
+  assert.deepEqual(getProgress(extra), {
+    target: 24, remaining: 24, overage: 0, patternRound: null, currentGroup: -1, patternFinished: false, pastPattern: true,
   });
-  state = transition(state, { type: 'add' }).state;
-  assert.deepEqual(state.position, { round: 3, count: 1 });
-  assert.equal(getProgress(createCounter('p', 'c', 24)).patternComplete, false);
+  assert.equal(getProgress(createCounter('p', 'c', 24)).pastPattern, false);
 });

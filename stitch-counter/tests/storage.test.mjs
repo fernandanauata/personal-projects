@@ -194,7 +194,7 @@ test('sets up, duplicates, archives, restores and deletes independent projects',
   await saveProjectAction(db, id, { type: 'rename', name: 'Wool hat' });
   const { project: renamed } = await saveProjectAction(db, id, {
     type: 'setup', name: 'Wool hat', notes: 'Use blue yarn',
-    settings: { defaultTarget: 5, autoAdvance: true, pattern: { source: 'R1: 2 st', rounds: parsePattern('R1: 2 st').rounds } },
+    settings: { defaultTarget: 5, autoAdvance: true, pattern: { source: 'R1: 2 st\nR2: 3 st', rounds: parsePattern('R1: 2 st\nR2: 3 st').rounds } },
   });
   assert.equal(renamed.name, 'Wool hat');
   assert.deepEqual(renamed.position, { round: 1, count: 1 });

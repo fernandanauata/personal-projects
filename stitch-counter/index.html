@@ -81,6 +81,9 @@
       nav [aria-current] { border-width: 2px; }
       .add { width: 100%; min-height: clamp(9rem, 34svh, 22rem); font-size: 1.5rem; font-weight: 700; }
       .add:active { background: var(--color-primary-pressed); }
+      .finished { display: grid; place-content: center; gap: 0.4rem; text-align: center; border: 1px solid; border-radius: 0.5rem; background: var(--color-done-bg); color: var(--color-done-text); border-color: var(--color-done-border); }
+      .finished:active { background: var(--color-done-bg); }
+      .finished span { font-size: 1rem; font-weight: 400; }
       .tap { display: inline-block; animation: tap 140ms ease-out; }
       @keyframes tap { from { opacity: 0.65; } }
       @media (prefers-reduced-motion: reduce) { .tap { animation: none; } }
