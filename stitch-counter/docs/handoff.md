@@ -540,13 +540,15 @@ Reported December 16, 2026: finishing R6 of a 6 round pattern moved to R7 at the
 * Counter replaces Add stitch with a "Pattern complete, All N rounds done" panel, hides the batch button, and renames Next round to Keep counting. Focus moves to the panel and the announcer says "Pattern complete. All N rounds done." instead of "Round N complete". Undo returns to the last round before its final stitch.
 * Keep counting starts a plain round with the default target, marked "Extra round after the pattern". Projects already past the end, like Big teeth at R7, show that mark. One Undo there returns to the finished panel or to R6 at 23 of 24.
 
-All 84 tests, TypeScript checking and the production build passed. Two tests gained a second pattern round so they still cover advancing, and the Pattern complete test was rewritten. In the browser pane, a 2 round pattern stopped at R2 with 3 of 3, extra taps did nothing, Keep counting opened R3 at 0 of 24, and Undo returned to the panel. Actual context growth was unavailable. Not committed or pushed. Next: commit, then check on iPhone after the next push.
+All 84 tests, TypeScript checking and the production build passed. Two tests gained a second pattern round so they still cover advancing, and the Pattern complete test was rewritten. In the browser pane, a 2 round pattern stopped at R2 with 3 of 3, extra taps did nothing, Keep counting opened R3 at 0 of 24, and Undo returned to the panel. Actual context growth was unavailable. Deployed with the period fix below.
 
 ### Period after the round number
 
 Reported December 16, 2026 from the phone: `R1. 4sc in MR R2. (1sc, inc)*2 (6)` and the next two lines all failed with "expected a round". The only unsupported part was the period after the round number. `*2` and a trailing `(6)` already worked. The header now accepts `.` or `:`. Line 1 also held two rounds, which now gets its own error naming R2, instead of being split silently, so the line numbers and source shown in Counter stay one round per line.
 
-All 87 tests, TypeScript checking and the production build passed, with 3 new: period headers including a range, a round named inside a note, and two rounds on one line in `tests/pattern.json`. The pasted text parses as R1 to R4 with totals 4, 6, 8 and 10 once R2 starts its own line. Actual context growth was unavailable. Not committed or pushed, along with the Pattern complete change.
+All 87 tests, TypeScript checking and the production build passed, with 3 new: period headers including a range, a round named inside a note, and two rounds on one line in `tests/pattern.json`. The pasted text parses as R1 to R4 with totals 4, 6, 8 and 10 once R2 starts its own line. Actual context growth was unavailable.
+
+**Deployed December 16, 2026.** Both this fix and Pattern complete stays put were committed as `f0a8471` and `9384743`, pushed, and deployed. The live build serves `9384743`. On iPhone, the user pasted R1 to R4 with periods, R2 on its own line, and it parsed with no errors. The Pattern complete panel has not been checked on the phone yet. Next is count announcements, which will be v1.6.
 
 ## Future feature: pattern import
 
