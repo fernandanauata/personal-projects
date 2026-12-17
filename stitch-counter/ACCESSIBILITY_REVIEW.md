@@ -1,5 +1,7 @@
 # Accessibility review: Crochet Counter
 
+**Status, December 16, 2026.** The findings below describe the app at `866a744` and are kept as written. Since then: A1, A2, A4, A5, A9 and A10 are fixed (announcer, focus after project actions, focusable inactive controls, focus after a round change in C6). A15, A16 and A17 are fixed by the palette tokens. A18 no longer applies, because done groups can now be unchecked. A3 is mostly fixed (Saving, Importing and Reloading states). A13 is partly fixed (the load error has Reload). Still open: A6 (count announcements, planned for v1.6), A7, A8, A11, A12, A14, A19 and A20. No screen reader test has been done. The current plan is in the [handoff](docs/handoff.md).
+
 Reviewed December 12, 2026 at commit `866a744`. Read only: no app code was changed. Severity uses Critical, Serious, Moderate, Minor, with the NN/g 0 to 4 scale as a tiebreaker.
 
 ## Scope and stack

@@ -29,7 +29,7 @@ The web app covers counting well. These need a real app:
 
 ## What makes this easier already
 
-* **High confidence, fact.** The counting rules in `src/counter.ts` and the parser in `src/pattern.ts` are pure functions with no UI, and `tests/transitions.json` and `tests/pattern.json` are shared fixtures written for future ports. A Swift or Kotlin version can be checked against the same cases.
+* **High confidence, fact.** The counting rules in `src/counter.ts` and the parser in `src/pattern.ts` are pure functions with no UI, and `tests/transitions.json`, `tests/pattern.json` and `tests/rounds.json` are shared fixtures written for future ports, described in `tests/FIXTURES.md`. A Swift or Kotlin version can be checked against the same cases.
 * **High confidence, fact.** Backups are versioned JSON with import validation. Moving to the app is Export backup in the web app, then Import backup in the app. The two cannot share storage, so this step is required.
 * **The translator backend** from Phase T, if it is ever built, would work from any app, because each app calls the same Worker.
 

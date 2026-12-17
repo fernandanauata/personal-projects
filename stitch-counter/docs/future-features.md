@@ -8,7 +8,7 @@ The order these get built in is in the [roadmap](roadmap.md). Plans for iPhone a
 * **Pieces within a project.** A project holds one pattern section today. Let one project hold several named pieces, such as Body, Legs and Crest, each with its own counter, so switching never loses a round. Add "make N copies" for pieces like Eyes (Make 2) or Claws (Make 6), so each copy is counted and checked off on its own.
 * **Repeats that count themselves.** For "work rounds 1 to 12 four times", show "2 of 4 repeats done" and move to the next repeat automatically.
 * **Pattern viewer.** Keep the PDF on the phone, highlight the current round, move a marker as rounds finish, and draw or write notes on the page.
-* **Pattern tracking.** Track increases and decreases inside a round. Per round instructions and repeats are already built.
+* **Pattern tracking.** Pasted pattern lines with a group checklist per round, a Rounds list and resume at launch are built (C1 to C6). Wording the parser does not read yet is listed in the handoff.
 
 ## Counting
 
@@ -21,7 +21,7 @@ The order these get built in is in the [roadmap](roadmap.md). Plans for iPhone a
 
 ## Projects
 
-* **Continue screen.** Open on the last project with its round, time spent and when it was last worked, and one button to continue.
+* **Continue screen.** Open on the last project with its round, time spent and when it was last worked, and one button to continue. Reopening the last project and page at launch is already built (C5).
 * **Project details.** Record yarn, hook size, photos and a description. Show a photo, craft tag and "last worked" time on each project in the list.
 * **Folders or tags.** Group projects into categories such as Hats, Sweaters and Home.
 * **Project timer.** Use stored start times to calculate time worked, including time while the app is in the background.

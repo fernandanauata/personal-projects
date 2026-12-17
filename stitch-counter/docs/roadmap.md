@@ -24,8 +24,8 @@ Written December 16, 2026. This orders the [future features](future-features.md)
 
 ## Phase A · Finish the current track
 
-1. **C5 · Rounds list and resume.** Planned in the handoff. 10,000.
-2. **C6 · Review and field trial.** Strongest model reviews C1 to C5, then a real pattern on iPhone.
+1. **C5 · Rounds list and resume.** Done, `648da7a`.
+2. **C6 · Review and field trial.** Review and fixes done (`1c9478e` to `b216d83`), not yet pushed. The iPhone field trial is pending, and the next steps are in the [handoff](handoff.md).
 
 ## Phase P · Pieces
 

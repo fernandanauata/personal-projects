@@ -56,5 +56,5 @@ Observations about losing place, noticing completion, using Undo, and navigating
 ## Field test · December 11, 2026
 
 * **High confidence, fact.** Regular Safari loaded an old build while a private window showed the latest one. Session F1 plans the fix.
-* The user asked for a round checklist for amigurumi, with groups to check off, automatic round completion, and a list of rounds. Sessions C1 to C5 plan it.
-* The user reported getting lost when switching projects. The details are pending.
+* The user asked for a round checklist for amigurumi, with groups to check off, automatic round completion, and a list of rounds. Built in C1 to C6.
+* The user reported getting lost when switching projects. C5 added resume at launch and "where you stopped" on Projects. Check in the C6 field trial whether that is enough.
