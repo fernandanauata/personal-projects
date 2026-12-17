@@ -200,3 +200,57 @@ test('A period after the round number works like a colon', () => {
 test('A round mentioned inside a note is not a second round', () => {
   assert.deepEqual(parsePattern('R5: 6 sc [same as R2: above]').errors, []);
 });
+
+test('Square brackets with a repeat are a group, and other brackets stay notes', () => {
+  const { rounds, errors } = parsePattern('R2: [sc, inc] x6 = 18\nR3: [2 sc, inc]*6 (24)\nR4: 6 sc [BLO] x2 = 12\nR5: 18 sc [change to pink]');
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rounds.map(({ total, checkboxes }) => [total, checkboxes.length, checkboxes[0].label]),
+    [[18, 6, '(sc, inc)'], [24, 6, '(2 sc, inc)'], [12, 2, '(6 sc)'], [18, 1, '18 sc']]);
+  assert.deepEqual(rounds[2].notes, ['BLO']);
+  assert.deepEqual(rounds[3].notes, ['change to pink']);
+  assert.deepEqual(parsePattern('R6: [(sc, inc) x2] x3').errors.map((e) => e.message), ['Line 1: nested groups are not allowed']);
+});
+
+test('Magic ring wording: in MR, into MR, in a magic ring and in a magic loop', () => {
+  const lines = ['R1: 6 sc in magic ring (6)', 'R2: 6 sc into MR', 'R3: 6 sc in a magic loop', 'R4: 6 sc (6) in a magic ring'];
+  for (const line of lines) {
+    const { rounds, errors } = parsePattern(line);
+    assert.deepEqual(errors, [], line);
+    assert.deepEqual([rounds[0].total, rounds[0].inMR], [6, true], line);
+  }
+  assert.equal(parsePattern('R1: 6 sc in magic ring, inc').errors.length, 1);
+});
+
+test('A count after the stitch works, but not on both sides', () => {
+  const { rounds, errors } = parsePattern('R1: sc 6\nR2: inc 6 (12)\nR3: (sc 2, inc) x6 = 24');
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rounds.map(({ total }) => total), [6, 12, 24]);
+  assert.equal(rounds[1].checkboxes[0].label, '6 inc');
+  assert.deepEqual(parsePattern('R1: 6 sc 6').errors.map((e) => e.message), ['Line 1: give the count once, such as 6 sc']);
+});
+
+test('around takes its count from the total, and is never guessed', () => {
+  const ok = parsePattern('R1: 6 sc around\nR2: sc around (18)\nR3: inc in each st around (12)\nR4: dec around = 6\nR5: 6 sc FLO around');
+  assert.deepEqual(ok.errors, []);
+  assert.deepEqual(ok.rounds.map(({ total, checkboxes }) => [total, checkboxes[0].label]),
+    [[6, '6 sc'], [18, '18 sc'], [12, '6 inc'], [6, '6 dec'], [6, '6 sc FLO']]);
+  assert.equal(ok.rounds[2].items[0].step.count, 6);
+  assert.equal('around' in ok.rounds[1].items[0].step, false);
+  const messages = (text) => parsePattern(text).errors.map((e) => e.message);
+  assert.deepEqual(messages('R4: sc around'), ['Line 1: add the total, such as sc around = 18, or write the count, such as 18 sc']);
+  assert.deepEqual(messages('R4: inc around = 13'), ['Line 1: inc around cannot make 13 stitches']);
+  assert.deepEqual(messages('R4: 2 sc in each st around (12)'), ['Line 1: "2 sc in each st around" is unclear. Write inc around = 12, or 12 sc']);
+  assert.deepEqual(messages('R4: sc around, inc'), ['Line 1: "around" means the whole round, so put it on its own, such as sc around = 18']);
+  assert.equal(messages('R4: (sc around, inc) x2').length, 1);
+});
+
+test('hdc2tog and dc2tog make one stitch each', () => {
+  assert.deepEqual(parsePattern('R5: hdc2tog, dc2tog, 4 sc = 6').errors, []);
+});
+
+test('A period at the end of a line or before the total is ignored', () => {
+  const { rounds, errors } = parsePattern('R1: 6 sc in MR.\nR2: (sc, inc) x3. (9)\nR3: (2 sc, inc) x3 (12).\nR4: 12 sc. [marker]\nR5: 12 sc = 12.');
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rounds.map(({ total, inMR }) => [total, inMR]), [[6, true], [9, false], [12, false], [12, false], [12, false]]);
+  assert.equal(parsePattern('R6: 6 sc. inc').errors.length, 1);
+});

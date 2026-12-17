@@ -18,6 +18,8 @@ export const STITCH_MADE: Readonly<Record<string, number>> = {
   dec: 1,
   invdec: 1,
   sc2tog: 1,
+  hdc2tog: 1,
+  dc2tog: 1,
 };
 
 export type Loop = 'FLO' | 'BLO';
@@ -30,6 +32,14 @@ export interface StitchStep {
   loop: Loop | null;
   /** Stitches made: count times the stitch output. */
   made: number;
+}
+
+/** A step as read, before a count implied by "around" is filled in from the total. */
+interface ReadStep extends StitchStep {
+  /** The step said "around" or "in each st". */
+  around: boolean;
+  /** The step gave no count, so "around" takes it from the total. */
+  countMissing: boolean;
 }
 
 export interface SingleItem {
@@ -108,7 +118,19 @@ const NOTE_OPEN = '\u0001';
 const NOTE_CLOSE = '\u0002';
 const NOTE_TOKEN = /\u0001(\d+)\u0002/g;
 
-/** Replace each [note] with a token so commas, parentheses and = inside notes are inert. */
+/** True when every comma separated part reads as a stitch, such as "sc, inc". */
+function readsAsStitches(text: string): boolean {
+  try {
+    return text.split(',').every((part) => !readStep(part.trim()).around);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Replace each [note] with a token so commas, parentheses and = inside notes are inert.
+ * Square brackets holding stitches and followed by a repeat, such as "[sc, inc] x6", are a group instead.
+ */
 function maskNotes(text: string, notes: string[]): string {
   let out = '';
   let i = 0;
@@ -119,6 +141,13 @@ function maskNotes(text: string, notes: string[]): string {
       if (end < 0) fail('missing ] to close a note');
       const inner = text.slice(i + 1, end);
       if (inner.includes('[')) fail('notes cannot contain [');
+      const repeated = REPEAT_AFTER.test(text.slice(end + 1));
+      if (repeated && /[()]/.test(inner)) fail('nested groups are not allowed');
+      if (repeated && readsAsStitches(inner)) {
+        out += `(${inner})`;
+        i = end + 1;
+        continue;
+      }
       notes.push(inner.trim());
       out += `${NOTE_OPEN}${notes.length - 1}${NOTE_CLOSE}`;
       i = end + 1;
@@ -142,8 +171,20 @@ function splitNotes(text: string, notes: string[]): { text: string; found: strin
   return { text: rest.replace(/\s+/g, ' ').trim(), found };
 }
 
+const REPEAT_AFTER = /^\s*[x×*]\s*\d+/i;
+// "in MR", "into MR", "in a magic ring" and "in a magic loop" all mean the round starts in a magic ring.
+const MAGIC_RING = String.raw`(?:in|into)\s+(?:an?\s+|the\s+)?(?:MR|magic\s+ring|magic\s+loop)`;
+const IN_MR = new RegExp(String.raw`(^|\s)${MAGIC_RING}\s*$`, 'i');
+// A total in parentheses at the end, with any notes and an "in MR" after it.
+const BARE_TOTAL = new RegExp(String.raw`^(.*?)\(\s*(\d+)\s*(?:sts?|stitches)?\s*\)((?:\s*\u0001\d+\u0002)*(?:\s+${MAGIC_RING})?)\s*$`, 'is');
+
+/** Drops one period at the end, ignoring notes after it, as in "(sc, inc) x6." */
+function dropFinalPeriod(text: string): string {
+  return text.replace(/\.((?:\s*\u0001\d+\u0002)*\s*)$/, '$1');
+}
+
 function stripInMR(text: string): { text: string; inMR: boolean } {
-  const match = /(^|\s)in\s+MR\s*$/i.exec(text);
+  const match = IN_MR.exec(text);
   if (!match) return { text, inMR: false };
   return { text: text.slice(0, match.index), inMR: true };
 }
@@ -156,17 +197,35 @@ function parseCount(digits: string, what: string): number {
   return value;
 }
 
-function parseStitch(text: string): StitchStep {
-  const match = /^(?:(\d+)\s*)?([a-z][a-z0-9]*)(?:\s+(flo|blo))?$/i.exec(text);
+/**
+ * Reads "[count] stitch [count] [FLO|BLO] [in each st] [around]". The count may come before or
+ * after the stitch, as in "6 sc" or "sc 6", but not both.
+ */
+function readStep(text: string): ReadStep {
+  const match = /^(?:(\d+)\s*)?([a-z][a-z0-9]*)(?:\s+(\d+))?(?:\s+(flo|blo))?(\s+in\s+(?:each|every)\s+(?:st|stitch))?(\s+around)?$/i.exec(text);
   if (!match) fail(`can't read "${text}"`);
-  const [, digits, word, loopWord] = match;
+  const [, before, word, after, loopWord, eachStitch, around] = match;
   const stitch = word.toLowerCase();
   const output = STITCH_MADE[stitch];
   if (output === undefined) fail(`unknown stitch ${word}`);
+  if (before !== undefined && after !== undefined) fail(`give the count once, such as ${before} ${stitch}`);
+  const digits = before ?? after;
+  // "2 sc in each st" means 2 sc into every stitch, which is an increase, so it is never read as 2 sc.
+  if (eachStitch && digits !== undefined) fail(`"${text}" is unclear. Write inc around = 12, or 12 sc`);
   const count = digits === undefined ? 1 : parseCount(digits, 'a stitch count');
   const loop = loopWord ? (loopWord.toUpperCase() as Loop) : null;
   const normalized = `${digits === undefined ? '' : `${count} `}${stitch}${loop ? ` ${loop}` : ''}`;
-  return { text: normalized, count, stitch, loop, made: count * output };
+  return {
+    text: normalized, count, stitch, loop, made: count * output,
+    around: Boolean(eachStitch || around), countMissing: digits === undefined,
+  };
+}
+
+/** A step inside a line with other items or a repeat, where "around" cannot apply. */
+function parseStitch(text: string): StitchStep {
+  const { around, countMissing: _missing, ...step } = readStep(text);
+  if (around) fail('"around" means the whole round, so put it on its own, such as sc around = 18');
+  return step;
 }
 
 /** Split on commas outside parentheses. Rejects nesting and unbalanced parentheses. */
@@ -209,7 +268,7 @@ function parseItem(text: string, notes: string[]): GroupItem | SingleItem {
         notes,
       };
     }
-    const step = parseStitch(text);
+    const step = readStep(text);
     return { kind: 'single', text: step.text, step, made: step.made, notes };
   }
   const close = text.indexOf(')');
@@ -237,6 +296,28 @@ function parseItem(text: string, notes: string[]): GroupItem | SingleItem {
   };
 }
 
+/**
+ * "sc around" and "inc in each st around" take their count from the total, so "inc around = 12" is 6 inc.
+ * They must be the only item, and without a total the count must be written.
+ */
+function resolveAround(items: PatternItem[], declared: number | null) {
+  items.forEach((item, index) => {
+    if (item.kind !== 'single') return;
+    const { around, countMissing, ...step } = item.step as ReadStep;
+    if (around === undefined) return;
+    item.step = step;
+    if (!around) return;
+    if (items.length > 1) fail('"around" means the whole round, so put it on its own, such as sc around = 18');
+    if (!countMissing) return;
+    if (declared === null) fail(`add the total, such as ${step.stitch} around = 18, or write the count, such as 18 ${step.stitch}`);
+    const output = STITCH_MADE[step.stitch];
+    if (declared % output !== 0) fail(`${step.stitch} around cannot make ${declared} stitches`);
+    const count = parseCount(String(declared / output), 'a stitch count');
+    const text = `${count} ${step.stitch}${step.loop ? ` ${step.loop}` : ''}`;
+    items[index] = { ...item, text, step: { ...step, text, count, made: declared }, made: declared };
+  });
+}
+
 interface ParsedBody {
   items: PatternItem[];
   checkboxes: Checkbox[];
@@ -247,7 +328,7 @@ interface ParsedBody {
 
 function parseBody(body: string): ParsedBody {
   const notes: string[] = [];
-  const masked = maskNotes(body, notes);
+  const masked = dropFinalPeriod(maskNotes(body, notes).trim());
   let inMR = false;
   let head = masked;
   let declared: number | null = null;
@@ -265,14 +346,14 @@ function parseBody(body: string): ParsedBody {
   } else {
     // A total in parentheses at the end, such as "(6)" or "(6 sts)", reads like "= 6".
     // A group always needs "x N", so a parenthesis holding only a number is never a group.
-    const bare = /^(.*?)\(\s*(\d+)\s*(?:sts?|stitches)?\s*\)((?:\s*\u0001\d+\u0002)*(?:\s+in\s+MR)?)\s*$/is.exec(masked);
+    const bare = BARE_TOTAL.exec(masked);
     if (bare) {
       declared = Number(bare[2]);
       head = `${bare[1]}${bare[3]}`;
     }
   }
 
-  const headParts = stripInMR(head.trim());
+  const headParts = stripInMR(dropFinalPeriod(head.trim()).trim());
   inMR = inMR || headParts.inMR;
   head = headParts.text;
 
@@ -294,6 +375,7 @@ function parseBody(body: string): ParsedBody {
     items.push(parseItem(text, [...leading, ...found]));
     leading = [];
   }
+  resolveAround(items, declared);
 
   let boxCount = 0;
   for (const item of items) boxCount += item.kind === 'group' ? item.repeat : 1;
