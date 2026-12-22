@@ -177,10 +177,9 @@ Current state as of December 22, 2026, after the v1.6 deployment and local patte
 ## 9. Repository status
 
 * **Repo and branch.** `stitch-counter/` inside `fernandanauata/personal-projects`, branch `main`.
-* **Unpushed:** Local main includes C5, C6, and the reviewed v1.6 batch after the local origin/main reference at `20a7bcb`. GitHub Pages serves v1.6 from `cf49caf`.
+* **Unpushed:** Local main is two commits ahead of the local origin/main reference at `cf49caf`. The commits are `12faf93` for the deployment handoff and `634c6b5` for the parser batch. GitHub Pages serves v1.6 from `cf49caf`.
 * **Uncommitted, other projects:** `audio-transcriber/` changes and `gatherly/` in the parent repo belong to other work. Stage only `stitch-counter/` paths.
 * **Temporary artifacts.** `stitch-counter/.claude/launch.json` is untracked (preview server config for port 5179); keep it or add it to `.gitignore`, the user's call. The dev origin's local data holds test projects "C6 focus check" and "Test teeth". `dist/` is ignored.
-* **Before pushing** C5 and C6: export a backup from the installed app on the phone and keep it, because the push changes resume preferences and validation.
 
 ## 10. Working rules
 
@@ -202,7 +201,9 @@ Current state as of December 22, 2026, after the v1.6 deployment and local patte
 
 ### Next step
 
-The owner exported an iPhone backup before the push. GitHub Actions run [51133599151](https://github.com/fernandanauata/personal-projects/actions/runs/51133599151) succeeded and production Settings showed v1.6 · cf49caf after a browser refresh.
+Ask before committing this planning update. With separate push approval, release the parser batch and confirm GitHub Actions succeeds, production Settings shows the updated commit label, and the complete throw previews 74 rows at 81 stitches each. Then the owner exports a fresh backup and runs the combined iPhone field trial and VoiceOver checklist by hand. Finish Phase A before building Phase P. Record device results in [the usability log](usability%2Dlog.md).
+
+The owner exported a backup before the v1.6 deployment. [GitHub Actions run 51133599151](https://github.com/fernandanauata/personal%2Dprojects/actions/runs/51133599151) succeeded and production Settings showed v1.6 · cf49caf after refresh.
 
 ### Pattern paste follow up
 
@@ -219,7 +220,45 @@ The owner exported an iPhone backup before the push. GitHub Actions run [5113359
 * **Inline examples:** Separate parser checks matched the shoe totals of 28, 40, 40, 34, 31, and 31, the applique head totals of 15 and 23, and the snout total of 8. The purse body matched all 33 rows with 26, 30, and then 34 stitches per round. Its strap needs its own counter and a final row number. Repeated shoe and applique sections need separate counters.
 * **Attachments:** Standalone numbered lines accepted out of lines checked were 339 of 359 for Jasper, 109 of 157 for Flying Eyeball Monster, 267 of 293 for Monster Squig, 192 of 206 for Rat Tote Bag, 0 of 17 for Seed Stitch Cardigan, and 1 of 12 for Scalloped Flower Doily. These counts measure lines parsed without adjoining context. None of the six complete attachments saved as one pattern. Whole pattern support needs section selection and more explicit rules for chain spaces, corners, openings, and conditional or open ended repeats. No attached pattern text was added to the repository.
 * **Verification:** All 165 tests passed. TypeScript and the production build passed. The variation checks used the parser and synthetic regression tests. The iPhone trial remains pending.
-* **Next:** Plan how to select a piece from a complete paste before expanding the app to handle independent counters from a single document. The reviewed parser batch remains local until a separate push approval.
+* **Release status:** The reviewed parser batch remains local until a separate push approval.
+
+### Whole pattern paste and piece picker plan
+
+**Baseline.** The local parser batch passed 165 tests. It adds oval foundations, explicit increases, SCBLO, HHDC, EXdc, worked and joining slip stitches, counted starting chains, color headings, FPDC, BPDC, Turn and repeat rows. The iPhone trial and VoiceOver pass remain pending. The trial needs one piece per project.
+
+**Structure.** A project is a folder of pieces. Open its folder for several pieces or go straight to Counter for one. Use Library tags if project grouping is ever needed. Remove the global bar. Ship navigation on schema 3, then migrate the data, add manual pieces and finally split a paste. Map saved Projects to Library and Setup to Pattern. On schema 4, default lastPiece to the first piece.
+
+* **Library.** Continue opens the last piece at its saved position in one tap. Active rows open projects and show piece count and progress. Include New project, collapsed Archived projects and the sole Settings button in the top corner.
+* **Project folder.** Show the project name, Back to Library and ordered pieces with their positions and status written as Not started, In progress, Needs review or Done. Add pieces by hand or from a paste. Project details holds name and notes. More holds Rename, Duplicate, Archive and Delete.
+* **Piece.** Switch among Count, Rounds and Pattern. Pattern holds the piece name, pattern lines, preview, errors, default target and auto advance. The Counter header offers the sibling picker sheet, such as “Shoe 2 ▾”.
+* **Counter.** Show the small piece name and large round, then “N of M stitches” in the largest text, remaining or overage, instruction and checklist. Add stitch is the largest target. Keep Undo, Read current count and Next round visible. Round options holds +10, Add remaining and Reset round with confirmation.
+* **Settings.** Sound, keep screen awake, export and import backup, and version.
+
+**Session sequence.** Use the strongest model for planning and review, and a cheaper model for implementation. This planning session and the sequence below total eleven agent sessions across two planning, five implementation and four review sessions. The owner runs four iPhone trials by hand. The agent records results.
+
+1. **Release parser batch.** After approval, push both commits, verify GitHub Actions and the production label, and confirm the complete throw previews 74 rows at 81 stitches each.
+2. **Phase A trial.** Owner exports a backup and runs the combined trial and VoiceOver checklist. Log screen, expected, actual and severity. Mark Phase A complete or list blockers.
+3. **Wireframes and IA.** Write navigation.md with each heading, content priority, controls, Back destination, empty and error states, and every visible or spoken message. Sketch grayscale Library, folder, Count, Rounds, Pattern and picker in Figma or precise descriptions. Owner runs prebuild checks and approves.
+4. **Navigation.** Build Library, Continue, Back, Project details, piece views and Round options on schema 3. Test resume mapping and one heading per screen. Pass tests and build, and check every route and Back destination in a browser.
+5. **Navigation review and trial.** Rank findings High, Medium or Low confidence with their basis. Owner runs applicable phone checks.
+6. **Pieces data model.** Schema 4 adds a projects store with ID, name, notes, archive flag, optional paste and lastPiece. Counters share projectId and gain pieceName and pieceOrder. Each count saves one record with its own Undo. Migrate each project to Main in one upgrade transaction. One invalid record aborts the upgrade. Backup version 3 accepts shared project IDs and imports versions 1 and 2. Recover each project with its pieces as one unit. Add piece fixtures, compare synthetic schema 3 database and backup migrations field by field, round trip two pieces and test failed writes. No visible UI change.
+7. **Migration review.** Check position, Undo, atomic writes and import edges. Fix all High findings before manual pieces.
+8. **Folder and manual pieces.** Add, rename, reorder and delete pieces. Confirm deletion of counted pieces. Add the picker, name the last piece in Library and reopen it on launch. Switching speaks “Shoe 1. Round 3, 14 of 40 stitches.” The last round speaks “Piece complete” in projects with several pieces.
+9. **Pieces review and trial.** Owner counts the teddy bear shoes as manually added pieces.
+10. **Split a whole paste.** Run splitPattern once on creation or Add pieces from a paste. Return names, line ranges, shared counting notes and status. A heading starts a piece when its next round or row restarts at or below the previous number. Continuing color headings stay within the piece. Mark ambiguity Needs review. Parse each piece with parsePattern. Review in pattern order, adjust boundaries and text, number duplicate names, and save unresolved pieces as drafts. Edit saved pieces independently to protect positions. Check 20,000 characters against six attachments and propose a change if needed. Test with short synthetic patterns only.
+11. **Split review and final trial.** Owner runs acceptance checks on the installed app.
+
+**Acceptance.** On wireframes, identify piece, round and count in five seconds. Find pattern edit, rename, backup export and archive without guidance. Log wrong first taps. Resume takes zero taps or one via Continue. Switching takes two or fewer, and Pattern takes one from Counter.
+
+On iPhone, count a round one handed without accidental Undo or Reset. Read count and round at arm's length. Resume after ten minutes locked. Notice a wrong piece within ten stitches, undo and switch. Reach Library within two taps with project and piece visible in context. Separate destructive controls from Add stitch and Undo, and name losses in confirmations. Create, paste and count unaided from an empty app.
+
+Give each screen one heading, name Back destinations and announce picker size and selection. Keep Add stitch visible at maximum text size with no clipping. Check dark mode and palette contrast. Verify reload, backup restore and migration preserve positions and all 50 Undo steps. VoiceOver reads piece name, readiness and selection, then focuses the chosen Counter.
+
+The throw stays one piece. Shoes yield eight ordered pieces with numbered duplicate names and isolated counts and Undo. The purse body counts while its strap explains why it needs review. A cardigan or doily draft shows unresolved lines while ready siblings count. Never invent a total.
+
+**Later.** Defer Make 2 copies and parser rules for chain spaces, corners, openings and repeats to a desired length. Each new rule needs approval.
+
+**Planning verification.** All 165 tests passed. TypeScript and the production build passed. Actual context growth was unavailable.
 
 ## Context budget
 

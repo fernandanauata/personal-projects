@@ -10,7 +10,7 @@ Written December 16, 2026. This orders the [future features](future-features.md)
 </thead>
 <tbody>
 <tr><td>A · Finish the current track</td><td>Rounds list, resume where you stopped, review</td><td>2</td><td>Nothing new</td></tr>
-<tr><td>P · Pieces</td><td>One project with Body, Legs, Eyes x2 and so on</td><td>3</td><td>A</td></tr>
+<tr><td>P · Pieces</td><td>Project folders, independent piece counts and whole pattern paste</td><td>9 agent sessions</td><td>A</td></tr>
 <tr><td>D · Counting comfort</td><td>Reminder banner, auto repeats, count by N, focus mode</td><td>3</td><td>P</td></tr>
 <tr><td>E · Project life</td><td>Continue screen, photos, timer, statistics</td><td>3</td><td>A</td></tr>
 <tr><td>V · Pattern viewer</td><td>The PDF on your phone with a moving round marker</td><td>2</td><td>P</td></tr>
@@ -29,9 +29,21 @@ Written December 16, 2026. This orders the [future features](future-features.md)
 
 ## Phase P · Pieces
 
-1. **P1 · Data model.** Counter state version 3: a project holds an ordered list of pieces, each with a name, a copy count, its own pattern, position and Undo history. Migrate every existing project to one piece with the same position and history. Backup version 3, still importing older versions. 12,000.
-2. **P2 · Screens.** Piece tabs on Counter, adding, renaming, reordering and deleting pieces in Setup, and the Projects list showing the current piece. 12,000.
-3. **P3 · Copies.** "Make 2" counts copy 1 then copy 2, each with its own rounds, and shows "Copy 1 of 2". Finishing the last copy shows Piece complete, and finishing every piece shows Pattern complete. 10,000.
+The release and Phase A trial come first. The phase itself spans steps 3 through 11. Including the current planning session and parser release, the sequence totals eleven agent sessions plus four owner trials. The strongest model handles planning and reviews. A cheaper model handles implementation. The owner runs the device trials by hand and the agent records the results. No subagents. See the [handoff](handoff.md) for acceptance checks.
+
+1. **Release parser batch · Implementation.** Push the two local commits with approval. Verify Actions, the production Settings label and the complete throw at 74 rows of 81 stitches.
+2. **Phase A trial · Device.** Export a backup, run the installed iPhone field trial and VoiceOver pass, and record findings. Complete Phase A or list its blockers.
+3. **Wireframes and IA spec · Planning.** Specify screens, states, navigation and copy. Get the owner's approval after the grayscale wireframe checks.
+4. **Navigation · Implementation.** Ship Library, Continue, Project details, piece views and Round options on schema 3. Verify resume, headings, routes and Back.
+5. **Navigation review and trial · Review and device.** Review with confidence and basis, then run the applicable iPhone checks.
+6. **Pieces data model · Implementation.** Migrate to schema 4 with a projects store and independent piece records. Add backup version 3, legacy import, atomic recovery and migration tests.
+7. **Migration review · Review.** Verify position, Undo, atomic writes and import cases. Resolve High findings before building manual pieces.
+8. **Project folder and manual pieces · Implementation.** Add piece management, picker, spoken feedback and last piece resume. Open projects with one piece straight to Counter.
+9. **Pieces review and trial · Review and device.** Count manually added teddy bear shoes on the iPhone.
+10. **Split a whole paste · Implementation.** Detect boundaries once, parse each piece, and offer a review with editable boundaries, numbered names and drafts.
+11. **Split review and final trial · Review and device.** Verify full paste, independent counting, resume, backup and VoiceOver on the installed app.
+
+Defer automatic copies and expanded parser rules.
 
 ## Phase D · Counting comfort
 
