@@ -1,6 +1,6 @@
 # Crochet Counter handoff
 
-Current state as of December 22, 2026, after the local v1.6 browser review. Read this first. The full session by session history is in the [session log](session%2Dlog.md); where the two differ, this file is current. App paths are relative to `stitch-counter/`.
+Current state as of December 22, 2026, after the v1.6 deployment. Read this first. The full session by session history is in the [session log](session%2Dlog.md); where the two differ, this file is current. App paths are relative to `stitch-counter/`.
 
 ## 1. Project overview
 
@@ -177,7 +177,7 @@ Current state as of December 22, 2026, after the local v1.6 browser review. Read
 ## 9. Repository status
 
 * **Repo and branch.** `stitch-counter/` inside `fernandanauata/personal-projects`, branch `main`.
-* **Unpushed:** Local main includes C5, C6, and the reviewed v1.6 batch after the local origin/main reference at `20a7bcb`. The last recorded deployment is v1.5.
+* **Unpushed:** Local main includes C5, C6, and the reviewed v1.6 batch after the local origin/main reference at `20a7bcb`. GitHub Pages serves v1.6 from `cf49caf`.
 * **Uncommitted, other projects:** `audio-transcriber/` changes and `gatherly/` in the parent repo belong to other work. Stage only `stitch-counter/` paths.
 * **Temporary artifacts.** `stitch-counter/.claude/launch.json` is untracked (preview server config for port 5179); keep it or add it to `.gitignore`, the user's call. The dev origin's local data holds test projects "C6 focus check" and "Test teeth". `dist/` is ignored.
 * **Before pushing** C5 and C6: export a backup from the installed app on the phone and keep it, because the push changes resume preferences and validation.
@@ -202,7 +202,7 @@ Current state as of December 22, 2026, after the local v1.6 browser review. Read
 
 ### Next step
 
-Get separate approval to push the reviewed batch. Before pushing, export and keep a backup from the installed iPhone app. After deployment, run the field trial and VoiceOver pass. The field trial itself is faster for the owner to do on the installed app.
+The owner exported an iPhone backup before the push. GitHub Actions run [51133599151](https://github.com/fernandanauata/personal-projects/actions/runs/51133599151) succeeded and production Settings showed v1.6 · cf49caf after a browser refresh. Run the iPhone field trial and VoiceOver pass next. The field trial itself is faster for the owner to do on the installed app.
 
 ## Context budget
 
@@ -210,4 +210,4 @@ Estimate new visible model context per fresh session: prompts, repo instructions
 
 ## Version label
 
-Settings shows "v{major}.{minor} · {short commit}". The version lives in `package.json`. Bump the minor version for each batch the user reviews, and the major version at each phase. Current working tree: v1.6 (Phase 1). Last recorded deployment: v1.5.
+Settings shows "v{major}.{minor} · {short commit}". The version lives in `package.json`. Bump the minor version for each batch the user reviews, and the major version at each phase. Current working tree: v1.6 (Phase 1). Production: v1.6 from `cf49caf`.
