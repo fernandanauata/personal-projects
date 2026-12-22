@@ -1,6 +1,6 @@
 # Crochet Counter handoff
 
-Current state as of December 22, 2026, after the v1.6 deployment. Read this first. The full session by session history is in the [session log](session%2Dlog.md); where the two differ, this file is current. App paths are relative to `stitch-counter/`.
+Current state as of December 22, 2026, after the v1.6 deployment and local pattern paste review. Read this first. The full session by session history is in the [session log](session%2Dlog.md); where the two differ, this file is current. App paths are relative to `stitch-counter/`.
 
 ## 1. Project overview
 
@@ -141,7 +141,7 @@ Current state as of December 22, 2026, after the v1.6 deployment. Read this firs
 ## 7. Roadmap
 
 * **Done:** Phase 1 counting, offline, screens, F1, C1 to C6 code.
-* **Now:** finish Phase A. Review and release the local v1.6 batch with approval, then run the iPhone field trial.
+* **Now:** finish Phase A. Verify the pattern paste fix on iPhone after approval and deployment, then run the combined field trial and VoiceOver pass.
 * **Next:** The deferred accessibility test pass, which must happen before Phase 1 is called complete or before Phase 2, whichever comes first.
 * **Later, in order:** P pieces, D counting comfort, E project life, V pattern viewer, G tools and stash ([roadmap](roadmap.md)), then H native apps, starting with a Capacitor wrapper on iPhone ([native apps](native%2Dapps.md)). T pattern translator is on hold until the app is monetized or a free model can read patterns.
 * **Phase 2, Apple Watch:** standalone SwiftUI counter with haptics, reusing the fixtures. Decide standalone or synced, and weekly reinstall or a paid developer account, before starting.
@@ -202,11 +202,28 @@ Current state as of December 22, 2026, after the v1.6 deployment. Read this firs
 
 ### Next step
 
-The owner exported an iPhone backup before the push. GitHub Actions run [51133599151](https://github.com/fernandanauata/personal-projects/actions/runs/51133599151) succeeded and production Settings showed v1.6 · cf49caf after a browser refresh. Run the iPhone field trial and VoiceOver pass next. The field trial itself is faster for the owner to do on the installed app.
+The owner exported an iPhone backup before the push. GitHub Actions run [51133599151](https://github.com/fernandanauata/personal-projects/actions/runs/51133599151) succeeded and production Settings showed v1.6 · cf49caf after a browser refresh.
+
+### Pattern paste follow up
+
+* **Local changes:** The parser accepts row labels without a colon, color headings, foundation chain instructions, FPDC and BPDC, and a trailing Turn. A repeat can reuse an earlier row or alternate between two earlier rows. Setup groups the alternate rows by stitch and checklist totals. Counter shows the resolved row instructions. Foundation and color instructions appear with the following row.
+* **Complete plain text:** Setup accepts the supplied title, materials, gauge, and abbreviation lines. An explicit rule about the starting chain applies only to the matching chain at the start of subsequent rows. Counter retains the color change guidance beside the transition and the finishing instruction on the last row.
+* **Local browser verification:** The complete plain text previewed all 74 rows at 81 stitches each, 5994 in all, and saved. Counter showed a one stitch chain group on rows 52 and 53, the color change instruction on row 52, and the new color on row 53. The earlier compact excerpt previewed 74 rows at 80 stitches each because it omitted the counting rules. R4 showed the resolved R2 instructions after reload. The temporary browser projects were deleted after verification.
+* **Remaining format limit:** The Markdown overview and its quick reference are summary material. Use the complete plain text for this trial. The quick reference omits the first row's explicit credit for the starting chain and keeps the color transitions outside the row instructions. The parser reads text pasted into Setup.
+* **Automated verification:** All 161 tests passed. TypeScript and the production build passed.
+* **Next:** Commit and deploy with approval, then paste the full text and confirm 74 rows at 81 stitches each on iPhone before VoiceOver. The owner can run the combined trial directly on the installed app.
+
+### Pattern variation review
+
+* **Local changes:** Setup accepts Row labels, bare foundation chains, counted and uncounted chain wording, more explicit join forms, front and back loop prefixes, SCBLO, HHDC, EXdc, explicit increases, and stitch groups worked into one stitch. It calculates a counted run up to the last foundation chain when the foundation and starting chain are given. Worked slip stitches in stitch groups count. A named joining slip stitch does not count. When a declared total and separate join are present, the parser checks whether the interior bare slip stitches account for the total and flags ambiguous counts.
+* **Inline examples:** Separate parser checks matched the shoe totals of 28, 40, 40, 34, 31, and 31, the applique head totals of 15 and 23, and the snout total of 8. The purse body matched all 33 rows with 26, 30, and then 34 stitches per round. Its strap needs its own counter and a final row number. Repeated shoe and applique sections need separate counters.
+* **Attachments:** Standalone numbered lines accepted out of lines checked were 339 of 359 for Jasper, 109 of 157 for Flying Eyeball Monster, 267 of 293 for Monster Squig, 192 of 206 for Rat Tote Bag, 0 of 17 for Seed Stitch Cardigan, and 1 of 12 for Scalloped Flower Doily. These counts measure lines parsed without adjoining context. None of the six complete attachments saved as one pattern. Whole pattern support needs section selection and more explicit rules for chain spaces, corners, openings, and conditional or open ended repeats. No attached pattern text was added to the repository.
+* **Verification:** All 165 tests passed. TypeScript and the production build passed. The variation checks used the parser and synthetic regression tests. The iPhone trial remains pending.
+* **Next:** Plan how to select a piece from a complete paste before expanding the app to handle independent counters from a single document. The reviewed parser batch remains local until a separate push approval.
 
 ## Context budget
 
-Estimate new visible model context per fresh session: prompts, repo instructions, file reads, output, tool calls, diffs and test output, not the platform baseline or hidden reasoning. Measure growth with the same counter at start and end when available, and mark it unavailable otherwise. Actual context growth for the v1.6 review was unavailable.
+Estimate new visible model context per fresh session: prompts, repo instructions, file reads, output, tool calls, diffs and test output, not the platform baseline or hidden reasoning. Measure growth with the same counter at start and end when available, and mark it unavailable otherwise. Actual context growth was unavailable for the v1.6 and pattern paste reviews.
 
 ## Version label
 

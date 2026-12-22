@@ -128,7 +128,7 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
     {extra && <p class="muted">Not part of the pattern, which ended at R{extra.lastPatternRound}.</p>}
     <p class="count">{count} of {target} stitches</p>
     <p>{remaining} remaining{overage > 0 && `, ${overage} over target`}</p>
-    {patternRound && <p style={{ overflowWrap: 'anywhere' }}>{patternRound.source}</p>}
+    {patternRound && <p style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{patternRound.source}</p>}
     {boxes.length > 0 && <section aria-label="Round checklist">
       <p class="muted">{currentGroup < 0 ? boxes.length : currentGroup} of {boxes.length} groups done</p>
       <ol class="groups" ref={list}>

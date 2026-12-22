@@ -293,6 +293,40 @@
       "errors": ["Line 3: adds up to 6, not 7"]
     },
     {
+      "name": "A pasted flat pattern accepts a color heading, foundation, post stitches and references",
+      "input": "Colour A: Blue\nFoundation CH 13\nR1 DC in 4th CH from hook, DC across\nR2 CH 2, (FPDC, BPDC) × 5. Turn. (10)\nR3 10 DC\nR4–6 Repeat R2 and R3\nR7 Repeat R5",
+      "rounds": [
+        { "round": 1, "total": 10, "boxes": [1, 9] },
+        { "round": 2, "total": 10, "boxes": [2, 2, 2, 2, 2], "notes": ["ch 2"] },
+        { "round": 3, "total": 10, "boxes": [10] },
+        { "round": 4, "total": 10, "boxes": [2, 2, 2, 2, 2], "notes": ["ch 2"] },
+        { "round": 5, "total": 10, "boxes": [10] },
+        { "round": 6, "total": 10, "boxes": [2, 2, 2, 2, 2], "notes": ["ch 2"] },
+        { "round": 7, "total": 10, "boxes": [10] }
+      ]
+    },
+    {
+      "name": "An explicitly counted chain contributes to the stitch target",
+      "input": "Foundation: ch 7.\nR1: DC in 4th CH from hook (counts as 2 DC), DC in each remaining CH. Turn. (5)\nR2: CH 2 (counts as 1 DC), (FPDC, BPDC) x2. Turn. (5)\nR3: CH 2, (FPDC, BPDC) x2. Turn. (5)",
+      "rounds": [
+        { "round": 1, "total": 5, "boxes": [2, 3] },
+        { "round": 2, "total": 5, "boxes": [1, 2, 2] }
+      ],
+      "errors": ["Line 4: adds up to 4, not 5. If a chain counts as a stitch, say so, such as ch 2 (counts as 1 dc)"]
+    },
+    {
+      "name": "Foundation and repeat instructions need enough information to resolve",
+      "input": "R1 dc in 4th ch from hook, dc across\nFoundation: ch 2\nR2 dc in 4th ch from hook, dc across\nR3 to R4 Repeat R1 and R2\nR5 6 dc\nR6 Repeat R5 and R5\nR7 Repeat R9",
+      "rounds": [{ "round": 5, "total": 6, "boxes": [6] }],
+      "errors": [
+        "Line 1: add the foundation chain on the line above, such as Foundation ch 12",
+        "Line 3: chain 4 is past the 2 foundation chains",
+        "Line 4: repeat a round before R3 that already has valid instructions. Check R1",
+        "Line 6: give a range with a round for each part of the repeat",
+        "Line 7: repeat a round before R7 that already has valid instructions. Check R9"
+      ]
+    },
+    {
       "name": "Unclear ch, sl st, times and in next wording is an error",
       "input": "R1: 6 times\nR2: (sc, inc), 6 times\nR3: ch\nR4: 6 sl st\nR5: (sc, ch 1) x6\nR6: ch 5, 4 sc = 9\nR7: 2 sc in next 3 st\nR8: dec in next 2 st\nR9: [18] 6 sc",
       "rounds": [],

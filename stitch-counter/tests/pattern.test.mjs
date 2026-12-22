@@ -75,6 +75,90 @@ test('A range copies are independent objects', () => {
   assert.equal(rounds[1].line, 1);
 });
 
+test('A complete flat pattern keeps the counted turning chain, color changes and finishing text', () => {
+  const pattern = [
+    'SAMPLE CROCHET SCARF',
+    'Size: 8 x 12 in',
+    'Hook: 5 mm',
+    'Yarn: Cotton',
+    'A: Blue (1 ball)',
+    'Gauge: 4 stitches x 3 rows = 1 in',
+    'CH = chain; DC = double crochet.',
+    'CH 2 at beginning of row counts as a stitch.',
+    'To change colour, finish the last stitch in the next colour.',
+    'COLOUR A – BLUE',
+    'FOUNDATION: CH 7.',
+    'R1: DC in 4th CH from hook (counts as 2 DC), DC in each remaining CH. Turn. (5)',
+    'R2: CH 2, (FPDC, BPDC) x2. Turn. (5) Change colour.',
+    'COLOUR B – WHITE',
+    'R3 to R4: Repeat R2',
+    'Fasten off and weave in ends.',
+  ].join('\n');
+  const { rounds, errors } = parsePattern(pattern);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rounds.map((round) => round.total), [5, 5, 5, 5]);
+  assert.deepEqual(rounds.map((round) => round.checkboxes.map((box) => box.made)), [
+    [2, 3], [1, 2, 2], [1, 2, 2], [1, 2, 2],
+  ]);
+  assert.match(rounds[0].source, /^Color A: BLUE\nFoundation: ch 7\nR1:/);
+  assert.match(rounds[1].source, /^To change colour, finish the last stitch in the next colour\.\nR2:.*Change colour\.$/);
+  assert.match(rounds[2].source, /^Color B: WHITE\nR3:.*\(5\)$/);
+  assert.match(rounds[3].source, /\(5\)\nFasten off and weave in ends\.$/);
+});
+
+test('A turning chain rule only counts the matching chain at the start of a row', () => {
+  const { rounds, errors } = parsePattern([
+    'Ch 2 at the beginning of each row counts as one stitch.',
+    'R1: ch 2, 3 dc, ch 2 = 4',
+    'R2: 4 dc, ch 2 = 4',
+    'R3: ch 1, 4 dc = 4',
+    'R4: ch 2 (counts as 1 dc), 3 dc = 4',
+  ].join('\n'));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rounds.map((round) => round.checkboxes.map((box) => box.made)), [[1, 3], [4], [4], [1, 3]]);
+  assert.deepEqual(rounds.map((round) => round.notes), [['ch 2'], ['ch 2'], ['ch 1'], []]);
+  assert.equal(rounds[0].checkboxes[0].label, 'ch 2 (counts as 1 stitch)');
+  assert.match(parsePattern('R1: ch 2, 3 dc = 4').errors[0].message, /adds up to 3, not 4/);
+});
+
+test('An oval foundation keeps both sides and applies explicit increases and loop instructions', () => {
+  const { rounds, errors } = parsePattern([
+    'Ch 6',
+    'R1: sc in 2nd ch, sc in each ch until last, 2 sc in last ch; rotate, 3 sc along other side (9)',
+    'R2: (2 sc in each of next 2 sts, sc) x2, 2 dc increases (14)',
+    'Row 3: 7 BLO sc, 7 SCBLO (14)',
+  ].join('\n'));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rounds.map((round) => round.checkboxes.map((box) => box.made)), [[1, 3, 2, 3], [5, 5, 4], [7, 7]]);
+  assert.deepEqual(rounds[2].checkboxes.map((box) => box.label), ['7 sc BLO', '7 sc BLO']);
+});
+
+test('Worked slip stitches in groups count, and a separately named join does not', () => {
+  const { rounds, errors } = parsePattern([
+    'R1: (HHDC, sl st) x3 (6)',
+    'R2: ch 1 (counts as st), sl st, (EXdc, sl st) in next st, 2 sl st, sl st to beginning ch 1 (6)',
+    'R3: sc, sl st, sc, sl st to first sc (2)',
+  ].join('\n'));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rounds.map((round) => round.checkboxes.map((box) => box.made)), [[2, 2, 2], [1, 1, 2, 2], [1, 1]]);
+  assert.equal(rounds[1].checkboxes[2].label, '(exdc, sl st) in next st');
+  assert.match(parsePattern('R1: sc, sl st, sc, sl st, sl st to first sc (3)').errors[0].message,
+    /Say which slip stitches count/);
+});
+
+test('A magic ring with a named stitch total counts the starting chain only when stated', () => {
+  const { rounds, errors } = parsePattern('R1: MR, ch 3 (counts as first dc), 5 dc in MR, sl st to top of beginning ch 3. (6 dc)');
+  assert.deepEqual(errors, []);
+  assert.equal(rounds[0].total, 6);
+  assert.equal(rounds[0].inMR, true);
+  assert.equal(rounds[0].checkboxes[0].made, 1);
+  assert.match(parsePattern('R1: 3 sc, 3 dc. (6 dc)').errors[0].message, /round makes more than that type/);
+});
+
+test('An open ended row repeat needs the final row number', () => {
+  assert.match(parsePattern('Row 2 onward: 5 sc').errors[0].message, /last row number/);
+});
+
 test('Errors carry the line number and source text', () => {
   const { errors } = parsePattern('R1: 6 sc\n\n  R2: 6 hdcinc  ');
   assert.equal(errors.length, 1);

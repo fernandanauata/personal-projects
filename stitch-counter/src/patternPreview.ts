@@ -15,38 +15,35 @@ export interface PreviewRow {
   source: string;
 }
 
-/** One row per source line. A range such as R8 to R12 becomes a single row. */
+function roundLabel(numbers: number[]): string {
+  const first = numbers[0];
+  const last = numbers[numbers.length - 1];
+  if (first === last) return `R${first}`;
+  if (numbers.length === last - first + 1) return `R${first} to R${last}`;
+  if (numbers.length === 2) return `R${first}, R${last}`;
+  return `R${first}, R${numbers[1]} … R${last}`;
+}
+
+/** A range shares a row when its group and stitch counts and annotations match. */
 export function previewRows(rounds: PatternRound[]): PreviewRow[] {
-  const rows: PreviewRow[] = [];
-  let first: PatternRound | null = null;
-  let last: PatternRound | null = null;
-  const flush = () => {
-    if (!first || !last) return;
-    rows.push({
-      label: first.round === last.round ? `R${first.round}` : `R${first.round} to R${last.round}`,
-      groups: first.checkboxes.length,
-      total: first.total,
-      inMR: first.inMR,
-      uncounted: first.notes.filter((note) => uncountedStep(note) !== null),
-      source: first.source,
-    });
-  };
+  const variants = new Map<string, { numbers: number[]; row: Omit<PreviewRow, 'label'> }>();
   for (const round of rounds) {
-    if (first && last && round.line === first.line) {
-      last = round;
-      continue;
-    }
-    flush();
-    first = round;
-    last = round;
+    const groups = round.checkboxes.length;
+    const uncounted = round.notes.filter((note) => uncountedStep(note) !== null);
+    const key = JSON.stringify([round.line, groups, round.total, round.inMR, uncounted]);
+    const variant = variants.get(key);
+    if (variant) variant.numbers.push(round.round);
+    else variants.set(key, {
+      numbers: [round.round],
+      row: { groups, total: round.total, inMR: round.inMR, uncounted, source: round.source },
+    });
   }
-  flush();
-  return rows;
+  return Array.from(variants.values(), ({ numbers, row }) => ({ ...row, label: roundLabel(numbers) }));
 }
 
 export function summarizePattern(rounds: PatternRound[]): string {
   if (!rounds.length) return 'No pattern lines.';
-  const lines = previewRows(rounds).length;
+  const lines = new Set(rounds.map((round) => round.line)).size;
   const stitches = rounds.reduce((sum, round) => sum + round.total, 0);
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return `${count(rounds.length, 'round', 'rounds')} from ${count(lines, 'line', 'lines')}, ${count(stitches, 'stitch', 'stitches')} in all.`;

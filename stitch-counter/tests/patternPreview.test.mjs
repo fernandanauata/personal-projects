@@ -27,3 +27,16 @@ test('ch and sl st are listed as not counted', () => {
   const { rounds } = parsePattern('R1: ch 1, 6 sc, sl st\nR2: 6 sc [a note]');
   assert.deepEqual(previewRows(rounds).map((row) => row.uncounted), [['ch 1', 'sl st'], []]);
 });
+
+test('An alternating repeat shows both targets and resolves the instruction for each round', () => {
+  const { rounds, errors } = parsePattern('R1 5 dc\nR2 2 dc, 4 bpdc\nR3 to R8 Repeat R1 and R2');
+  assert.deepEqual(errors, []);
+  assert.deepEqual(previewRows(rounds).map(({ label, groups, total }) => [label, groups, total]), [
+    ['R1', 1, 5], ['R2', 2, 6], ['R3, R5 … R7', 1, 5], ['R4, R6 … R8', 2, 6],
+  ]);
+  assert.equal(summarizePattern(rounds), '8 rounds from 3 lines, 44 stitches in all.');
+  assert.equal(rounds[6].source, 'R7: 5 dc');
+  assert.equal(rounds[7].source, 'R8: 2 dc, 4 bpdc');
+  rounds[2].items[0].notes.push('first copy only');
+  assert.deepEqual(rounds[4].items[0].notes, []);
+});

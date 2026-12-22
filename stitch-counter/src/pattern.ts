@@ -12,6 +12,10 @@ export const STITCH_MADE: Readonly<Record<string, number>> = {
   sc: 1,
   hdc: 1,
   dc: 1,
+  fpdc: 1,
+  bpdc: 1,
+  hhdc: 1,
+  exdc: 1,
   tr: 1,
   st: 1,
   inc: 2,
@@ -29,7 +33,9 @@ const WORKS_OVER_TWO = new Set(['dec', 'invdec', 'sc2tog', 'hdc2tog', 'dc2tog'])
  * Steps that make no stitch: a chain such as "ch 1", and a slip stitch that joins the round. They are
  * read, kept as notes and never counted. A slip stitch worked as a stitch must be written another way.
  */
-const UNCOUNTED = /^(?:ch\s*(\d+)|sl\s*st(?:\s+to\s+(?:join|(?:the\s+)?first\s+(?:st|sc|stitch)))?)$/i;
+const UNCOUNTED = /^(?:ch\s*(\d+)(?:\s*\(does not count\))?|sl\s*st(?:\s+to\s+(?:join|(?:the\s+)?first\s+(?:stitch|st|sc|dc|hdc|bpdc|fpdc|hhdc|exdc|puff)|(?:the\s+)?(?:top of\s+)?(?:beginning\s+)?ch\s*\d+)(?:\s+or invisible join)?)?)$/i;
+const WORKED_SLIP = /^(?:(\d+)\s+)?sl\s*st$/i;
+const STITCH_PLACEMENT = /\s+(?:(?:starting\s+)?in (?:the )?(?:same (?:st|ch)|last (?:st|ch)|\d+(?:st|nd|rd|th) ch(?: from (?:the )?hook)?)|along (?:the )?other side)$/i;
 
 /** The normalized note for an uncounted step such as "ch 1" or "sl st", or null for any other text. */
 export function uncountedStep(text: string): string | null {
@@ -98,7 +104,7 @@ export interface PatternRound {
   round: number;
   /** 1 based line the round came from. A range shares one line. */
   line: number;
-  /** Source line, trimmed. */
+  /** Instructions shown on Counter, with setup notes and repeat references resolved. */
   source: string;
   items: PatternItem[];
   checkboxes: Checkbox[];
@@ -137,7 +143,8 @@ const NOTE_TOKEN = /\u0001(\d+)\u0002/g;
 /** True when every comma separated part reads as a stitch, such as "sc, inc". */
 function readsAsStitches(text: string): boolean {
   try {
-    return text.split(',').every((part) => !readStep(part.trim()).around);
+    for (const part of text.split(',')) parseStitch(part.trim());
+    return true;
   } catch {
     return false;
   }
@@ -203,6 +210,7 @@ const BRACKET_TOTAL_END = new RegExp(String.raw`^(?:\s*\[[^\]]*\])*(?:\s+${MAGIC
 const IN_MR = new RegExp(String.raw`(^|\s)${MAGIC_RING}\s*$`, 'i');
 // A total in parentheses at the end, with any notes and an "in MR" after it.
 const BARE_TOTAL = new RegExp(String.raw`^(.*?)\(\s*(\d+)\s*(?:sts?|stitches)?\s*\)((?:\s*\u0001\d+\u0002)*(?:\s+${MAGIC_RING})?)\s*$`, 'is');
+const TYPED_TOTAL = /^(.*\.)\s*\(\s*(\d+)\s+(sc|hdc|dc|bpdc|fpdc|exdc|hhdc|tr)\s*\)\s*$/i;
 
 /** Drops one period at the end, ignoring notes after it, as in "(sc, inc) x6." */
 function dropFinalPeriod(text: string): string {
@@ -236,12 +244,30 @@ function readStep(text: string): ReadStep {
   if (/^(?:\d+\s*)?sl\s*st\b/i.test(text)) {
     fail(`"${text}" is unclear. A slip stitch that joins is not counted and is written sl st. To count worked slip stitches, write st`);
   }
+  const increase = /^(\d+)\s+(sc|hdc|dc)\s+increases?$/i.exec(text);
+  if (increase) {
+    const count = parseCount(increase[1], 'an increase count');
+    return { text, count, stitch: 'inc', loop: null, made: count * 2, around: false, countMissing: false };
+  }
+  const eachNext = /^(\d+)\s+(sc|hdc|dc|tr)\s+in\s+each\s+of\s+(?:the\s+)?next\s+(\d+)\s+(?:sts?|stitch(?:es)?)$/i.exec(text);
+  if (eachNext) {
+    const count = parseCount(eachNext[1], 'a stitch count') * parseCount(eachNext[3], 'a stitch count');
+    return { text, count, stitch: eachNext[2].toLowerCase(), loop: null, made: count, around: false, countMissing: false };
+  }
+  const original = text;
+  text = text.replace(/^(?:(\d+)\s+)?(flo|blo)\s+([a-z][a-z0-9]*)$/i, (_all, count, loop, stitch) =>
+    `${count ? `${count} ` : ''}${stitch} ${loop}`);
+  text = text.replace(/^((?:\d+\s*)?)scblo$/i, '$1sc BLO');
+  const placement = STITCH_PLACEMENT.exec(text);
+  if (placement) text = text.slice(0, placement.index);
+  text = text.replace(/\s+in (?:the )?first (\d+) (?:sts?|stitches)$/i, ' in next $1 st');
   const match = /^(?:(\d+)\s*)?([a-z][a-z0-9]*)(?:\s+(\d+))?(?:\s+(flo|blo))?(\s+in\s+(?:each|every)\s+(?:st|stitch))?(\s+in\s+(?:the\s+)?next\s+(?:(\d+)\s+)?(?:sts?|stitch(?:es)?))?(\s+around)?$/i.exec(text);
-  if (!match) fail(`can't read "${text}"`);
+  if (!match) fail(`can't read "${original}"`);
   const [, before, word, after, loopWord, eachStitch, nextPart, nextCount, around] = match;
   const stitch = word.toLowerCase();
   const output = STITCH_MADE[stitch];
   if (output === undefined) fail(`unknown stitch ${word}`);
+  if (placement && WORKS_OVER_TWO.has(stitch)) fail(`"${original}" is unclear because ${stitch} works over 2 stitches`);
   if (before !== undefined && after !== undefined) fail(`give the count once, such as ${before} ${stitch}`);
   const loop = loopWord ? (loopWord.toUpperCase() as Loop) : null;
   if (nextPart) {
@@ -264,7 +290,7 @@ function readStep(text: string): ReadStep {
   // "2 sc in each st" means 2 sc into every stitch, which is an increase, so it is never read as 2 sc.
   if (eachStitch && digits !== undefined) fail(`"${text}" is unclear. Write inc around = 12, or 12 sc`);
   const count = digits === undefined ? 1 : parseCount(digits, 'a stitch count');
-  const normalized = `${digits === undefined ? '' : `${count} `}${stitch}${loop ? ` ${loop}` : ''}`;
+  const normalized = `${digits === undefined ? '' : `${count} `}${stitch}${loop ? ` ${loop}` : ''}${placement?.[0] ?? ''}`;
   return {
     text: normalized, count, stitch, loop, made: count * output,
     around: Boolean(eachStitch || around), countMissing: digits === undefined,
@@ -272,13 +298,22 @@ function readStep(text: string): ReadStep {
 }
 
 /** A step inside a line with other items or a repeat, where "around" cannot apply. */
+function workedSlip(text: string): StitchStep | null {
+  const match = WORKED_SLIP.exec(text);
+  if (!match) return null;
+  const count = match[1] ? parseCount(match[1], 'a stitch count') : 1;
+  return { text, count, stitch: 'sl st', loop: null, made: count };
+}
+
 function parseStitch(text: string): StitchStep {
+  const slip = workedSlip(text);
+  if (slip) return slip;
   const { around, countMissing: _missing, ...step } = readStep(text);
   if (around) fail('"around" means the whole round, so put it on its own, such as sc around = 18');
   return step;
 }
 
-/** Split on commas outside parentheses. Rejects nesting and unbalanced parentheses. */
+/** Split on commas and semicolons outside parentheses. */
 function splitTopLevel(text: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -291,7 +326,7 @@ function splitTopLevel(text: string): string[] {
     } else if (c === ')') {
       depth -= 1;
       if (depth < 0) fail('found ) without a (');
-    } else if (c === ',' && depth === 0) {
+    } else if ((c === ',' || c === ';') && depth === 0) {
       parts.push(text.slice(start, i));
       start = i + 1;
     }
@@ -326,9 +361,10 @@ function parseItem(text: string, notes: string[]): GroupItem | SingleItem {
   const after = text.slice(close + 1).trim();
   if (!inner) fail('a group needs stitches inside the parentheses');
   if (!after) fail('a group needs a repeat such as x6 or 6 times');
+  const placement = /^in (?:the )?(?:next|same|first) st(?:itch)?$/i.test(after);
   const match = /^(?:[x×*]\s*(\d+)|(\d+)\s*times?)$/i.exec(after);
-  if (!match) fail(`can't read "${text}"`);
-  const repeat = parseCount(match[1] ?? match[2], 'a repeat count');
+  if (!match && !placement) fail(`can't read "${text}"`);
+  const repeat = match ? parseCount(match[1] ?? match[2], 'a repeat count') : 1;
   const steps = inner.split(',').map((part) => {
     const trimmed = part.trim();
     if (!trimmed) fail('empty item, check for extra commas');
@@ -337,7 +373,7 @@ function parseItem(text: string, notes: string[]): GroupItem | SingleItem {
   const madePerRepeat = steps.reduce((sum, step) => sum + step.made, 0);
   return {
     kind: 'group',
-    text: `(${steps.map((step) => step.text).join(', ')}) x${repeat}`,
+    text: `(${steps.map((step) => step.text).join(', ')}) ${placement ? after : `x${repeat}`}`,
     steps,
     repeat,
     madePerRepeat,
@@ -376,12 +412,58 @@ interface ParsedBody {
   notes: string[];
 }
 
-function parseBody(body: string): ParsedBody {
+function countedChain(text: string, notes: string[]): SingleItem | null {
+  const match = /^ch\s*(\d+)\s*\(counts as (?:(\d+)\s+|(?:a|one|(?:the )?first)\s+)?(sc|hdc|dc|tr|st|stitch)\)$/i.exec(text);
+  if (!match) return null;
+  const chain = parseCount(match[1], 'a chain count');
+  const count = match[2] ? parseCount(match[2], 'a stitch count') : 1;
+  const kind = match[3].toLowerCase();
+  const stitch = kind === 'stitch' ? 'st' : kind;
+  const label = `ch ${chain} (counts as ${count} ${stitch === 'st' ? 'stitch' : stitch})`;
+  return chainItem(label, count, stitch, notes);
+}
+
+function chainItem(label: string, count: number, stitch: string, notes: string[]): SingleItem {
+  return {
+    kind: 'single', text: label,
+    step: { text: label, count, stitch, loop: null, made: count },
+    made: count, notes,
+  };
+}
+
+function workingIntoFoundation(pieces: string[], notes: string[], foundation: number | null): string[] {
+  const first = splitNotes(pieces[0], notes);
+  const match = /^(sc|hdc|dc|tr)\s+in\s+(\d+)(?:st|nd|rd|th)\s+ch(?:\s+from\s+(?:the\s+)?hook)?(?:\s+\(counts as (\d+)\s+\1\))?$/i.exec(first.text);
+  if (!match) return pieces;
+  const [, stitch, ordinal, credited] = match;
+  const start = parseCount(ordinal, 'a starting chain');
+  if (foundation !== null && start > foundation) fail(`chain ${start} is past the ${foundation} foundation chains`);
+  const second = pieces[1] === undefined ? null : splitNotes(pieces[1], notes);
+  const across = new RegExp(`^${stitch}\\s+(?:across|in each remaining ch)$`, 'i');
+  const untilLast = new RegExp(`^${stitch}\\s+in each ch until last$`, 'i');
+  if (!second || (!across.test(second.text) && !untilLast.test(second.text))) return pieces;
+  if (foundation === null) fail('add the foundation chain on the line above, such as Foundation ch 12');
+  const remaining = foundation - start - Number(untilLast.test(second.text));
+  if (!remaining) fail('there are no remaining foundation chains to work across');
+  // Replace just the instruction text so any note tokens still attach to their original item.
+  return [
+    replaceStep(pieces[0], `${credited ?? 1} ${stitch}`),
+    replaceStep(pieces[1], `${remaining} ${stitch}`),
+    ...pieces.slice(2),
+  ];
+}
+
+function replaceStep(piece: string, text: string): string {
+  return [text, ...(piece.match(NOTE_TOKEN) ?? [])].join(' ');
+}
+
+function parseBody(body: string, foundation: number | null, turningChain: number | null): ParsedBody {
   const notes: string[] = [];
   const masked = dropFinalPeriod(maskNotes(body, notes).trim());
   let inMR = false;
   let head = masked;
   let declared: number | null = null;
+  let totalStitch: string | null = null;
 
   const equals = masked.indexOf('=');
   if (equals >= 0) {
@@ -397,32 +479,85 @@ function parseBody(body: string): ParsedBody {
     // A total in parentheses at the end, such as "(6)" or "(6 sts)", reads like "= 6".
     // A group always needs "x N", so a parenthesis holding only a number is never a group.
     const bare = BARE_TOTAL.exec(masked);
+    const typed = bare ? null : TYPED_TOTAL.exec(masked);
     if (bare) {
       declared = Number(bare[2]);
-      head = `${bare[1]}${bare[3]}`;
+      head = `${bare[1]}${bare[3] ?? ''}`;
+    } else if (typed) {
+      declared = Number(typed[2]);
+      head = typed[1];
+      totalStitch = typed[3].toLowerCase();
     }
   }
 
   const headParts = stripInMR(dropFinalPeriod(head.trim()).trim());
   inMR = inMR || headParts.inMR;
-  head = headParts.text;
+  // Counter still shows the turn instruction in the original text.
+  head = headParts.text.replace(/(?:[.,;]\s*|\s+)turn(?=(?:\s*\u0001\d+\u0002)*\s*$)/i, '');
 
-  const pieces = splitTopLevel(head);
-  const items: PatternItem[] = [];
+  const pieces = workingIntoFoundation(splitTopLevel(head), notes, foundation);
+  let items: PatternItem[] = [];
+  const possibleSlips = new Set<PatternItem>();
+  const finalStep = splitNotes(pieces.at(-1)!, notes).text;
+  const hasExplicitJoin = /^sl\s*st\s+to\b/i.test(finalStep) && uncountedStep(finalStep) === 'sl st';
   let leading: string[] = [];
   const onlyNotes = pieces.every((piece) => !splitNotes(piece, notes).text);
   if (onlyNotes) fail('no stitches');
 
   let skipped = false;
-  for (const piece of pieces) {
+  let plainChain = false;
+  let firstStep = true;
+  for (const [index, piece] of pieces.entries()) {
     let { text, found } = splitNotes(piece, notes);
+    if (firstStep && /^MR$/i.test(text)) {
+      inMR = true;
+      leading.push(...found);
+      continue;
+    }
+    if (/^(?:turn|rotate)$/i.test(text)) {
+      if (found.length) leading.push(...found);
+      continue;
+    }
+    const start = firstStep ? /^starting in (\d+)(?:st|nd|rd|th) ch from (?:the )?hook$/i.exec(text) : null;
+    if (start) {
+      if (foundation === null) fail('add the foundation chain on the line above, such as Foundation ch 12');
+      if (parseCount(start[1], 'a starting chain') > foundation) fail(`chain ${start[1]} is past the ${foundation} foundation chains`);
+      leading.push(...found);
+      firstStep = false;
+      continue;
+    }
+    const stitchInMR = stripInMR(text);
+    if (stitchInMR.inMR && pieces.slice(index + 1).every((next) => {
+      const { text: following } = splitNotes(next, notes);
+      return !following || uncountedStep(following) === 'sl st';
+    })) {
+      inMR = true;
+      text = stitchInMR.text;
+    }
+    const slip = hasExplicitJoin && declared !== null ? workedSlip(text) : null;
+    if (slip) {
+      const item: SingleItem = { kind: 'single', text, step: slip, made: slip.made, notes: [...leading, ...found] };
+      if (!/^\d/.test(text)) possibleSlips.add(item);
+      items.push(item);
+      leading = [];
+      firstStep = false;
+      continue;
+    }
     // ch and sl st make no stitch, so they join the notes of the item beside them.
     const uncounted = text ? uncountedStep(text) : null;
+    const countsAsStitch = firstStep && turningChain !== null && uncounted === `ch ${turningChain}`;
+    if (text) firstStep = false;
+    if (countsAsStitch) {
+      items.push(chainItem(`${uncounted} (counts as 1 stitch)`, 1, 'st', [...leading, ...found]));
+      leading = [];
+      continue;
+    }
     if (uncounted) {
       notes.push(uncounted);
       found = [...found, uncounted];
       text = '';
       skipped = true;
+      plainChain ||= uncounted.startsWith('ch ');
     }
     if (!text) {
       if (found.length === 0) fail('empty item, check for extra commas');
@@ -431,11 +566,39 @@ function parseBody(body: string): ParsedBody {
       else leading = leading.concat(found);
       continue;
     }
-    items.push(parseItem(text, [...leading, ...found]));
+    const itemNotes = [...leading, ...found];
+    items.push(countedChain(text, itemNotes) ?? parseItem(text, itemNotes));
     leading = [];
   }
   if (!items.length) fail('no stitches');
+  if (possibleSlips.size) {
+    const withSlips = items.reduce((total, item) => total + item.made, 0);
+    const withoutSlips = withSlips - possibleSlips.size;
+    if (withSlips !== declared && withoutSlips === declared) {
+      const kept: PatternItem[] = [];
+      let pending: string[] = [];
+      for (const item of items) {
+        if (possibleSlips.has(item)) {
+          notes.push('sl st');
+          const extra = [...item.notes, 'sl st'];
+          const earlier = kept.at(-1);
+          if (earlier) earlier.notes.push(...extra);
+          else pending.push(...extra);
+        } else {
+          item.notes.unshift(...pending);
+          pending = [];
+          kept.push(item);
+        }
+      }
+      items = kept;
+    }
+  }
   resolveAround(items, declared);
+  if (totalStitch && items.some((item) => item.kind === 'single'
+    ? item.step.stitch !== totalStitch
+    : item.steps.some((step) => step.stitch !== totalStitch))) {
+    fail('the total names one stitch type but the round makes more than that type. Write the total in stitches');
+  }
 
   let boxCount = 0;
   for (const item of items) boxCount += item.kind === 'group' ? item.repeat : 1;
@@ -456,7 +619,7 @@ function parseBody(body: string): ParsedBody {
       });
       return;
     }
-    const label = `(${item.steps.map((step) => step.text).join(', ')})`;
+    const label = item.text.replace(/ x\d+$/, '');
     for (let n = 1; n <= item.repeat; n += 1) {
       position += item.madePerRepeat;
       checkboxes.push({
@@ -471,16 +634,31 @@ function parseBody(body: string): ParsedBody {
   });
 
   if (declared !== null && declared !== position) {
+    if (plainChain && declared === position + 1) {
+      fail(`adds up to ${position}, not ${declared}. If a chain counts as a stitch, say so, such as ch 2 (counts as 1 dc)`);
+    }
+    if (possibleSlips.size) fail(`adds up to ${position}, not ${declared}. Say which slip stitches count as stitches`);
     fail(`adds up to ${position}, not ${declared}${skipped ? '. ch and sl st are not counted, so leave them out of the total' : ''}`);
   }
   return { items, checkboxes, total: position, inMR, notes: notes.filter(Boolean) };
 }
 
-const HEADER = /^\s*(?:round|rnd|r)\s*(\d+)\s*(?:(?:to|[-–—])\s*(?:round|rnd|r)?\s*(\d+)\s*)?[:.](.*)$/i;
+const HEADER = /^(?:round|row|rnd|r)\s*(\d+)(?:\s*(?:to|[-–—])\s*(?:round|row|rnd|r)?\s*(\d+))?(?:\s*[:.]\s*|\s+)(.*)$/i;
 // Another round header inside a line, outside notes, such as the R2 in "R1. 4 sc in MR R2. 6 inc".
-const SECOND_HEADER = /(?:^|[\s,;)])(?:round|rnd|r)\s*(\d+)\s*[:.]/i;
+const SECOND_HEADER = /(?:^|[\s,;)])(?:round|row|rnd|r)\s*(\d+)\s*[:.]/i;
+const REFERENCE = /^repeat\s+(?:round|rnd|r)\s*(\d+)(?:\s+and\s+(?:round|rnd|r)\s*(\d+))?\.?$/i;
+const FOUNDATION = /^foundation\s*:?\s*ch\s*(\d+)\s*\.?$/i;
+const COLOR = /^colou?r\s+([a-z])\s*[:\-–—]\s*(\S.*)$/i;
+const TURNING_CHAIN = /^(?:note:\s*)?ch\s*(\d+)\s+at\s+(?:the\s+)?(?:beg\.?|beginning|start)\s+of\s+(?:(?:the|each|every)\s+)?row\s+counts\s+as\s+(?:(?:a|1|one)\s+)?(?:stitch|st)\.?$/i;
+const CHANGE_COLOR = /\s+change colou?r\.?$/i;
+const COLOR_GUIDANCE = /^(?:note:\s*)?to change colou?r,\s+\S/i;
+const FINISH = /^fasten off(?:(?: at end of last row)?(?:,\s*| and |\.\s*)weave in(?: (?:the )?ends)?)?\.?$/i;
+const METADATA = /^(?:(?:finished size|size|hooks?|yarn|gauge|materials|designer|US terms)\s*:|[a-z]\s*:\s*.+\(\d+\s+balls?\)\s*$|(?:ch|dc|fpdc|bpdc|st)\s*=|\d+\s+yd\b.*\bhook\b)/i;
 
-function parseLine(source: string, line: number, claimed: Map<number, number>): PatternRound[] {
+function parseLine(
+  source: string, line: number, claimed: Map<number, PatternRound>, setup: string[],
+  foundation: number | null, turningChain: number | null, colorGuidance: string | null,
+): PatternRound[] {
   const header = HEADER.exec(source);
   if (!header) fail('expected a round such as R7: 5 sc');
   const first = Number(header[1]);
@@ -494,16 +672,35 @@ function parseLine(source: string, line: number, claimed: Map<number, number>): 
 
   const second = SECOND_HEADER.exec(header[3].replace(/\[[^\]]*\]/g, ''));
   if (second) fail(`R${second[1]} is on the same line. Put each round on its own line`);
-  const parsed = parseBody(header[3]);
-
   for (let round = first; round <= last; round += 1) {
     const earlier = claimed.get(round);
-    if (earlier !== undefined) fail(`R${round} already appears on line ${earlier}`);
+    if (earlier) fail(`R${round} already appears on line ${earlier.line}`);
   }
 
+  const body = header[3].trim().replace(CHANGE_COLOR, '');
+  if (/^onward\b/i.test(body)) fail('write the last row number for this repeat, such as Row 2 to Row 8');
+  const repeat = REFERENCE.exec(body);
+  if (!repeat && /^repeat\b/i.test(body)) fail('write Repeat R2 or Repeat R2 and R3');
+  const variants = repeat
+    ? repeat.slice(1).filter(Boolean).map((digits) => {
+        const number = Number(digits);
+        const referenced = claimed.get(number);
+        if (!referenced || number >= first) fail(`repeat a round before R${first} that already has valid instructions. Check R${digits}`);
+        const referencedLine = referenced.source.slice(referenced.source.lastIndexOf('\n') + 1);
+        return { pattern: referenced, repeatBody: HEADER.exec(referencedLine)![3].replace(CHANGE_COLOR, '') };
+      })
+    : [{ pattern: parseBody(body, foundation, turningChain), repeatBody: null }];
+  if (variants.length > last - first + 1) fail('give a range with a round for each part of the repeat');
   const rounds: PatternRound[] = [];
   for (let round = first; round <= last; round += 1) {
-    rounds.push({ round, line, source, ...structuredClone(parsed) });
+    const { pattern, repeatBody } = variants[(round - first) % variants.length];
+    let instruction = repeatBody === null
+      ? (round === last ? source : source.replace(CHANGE_COLOR, ''))
+      : `R${round}: ${repeatBody}`;
+    if (repeatBody !== null && round === last && CHANGE_COLOR.test(source)) instruction += ' Change color.';
+    if (round === last && colorGuidance && CHANGE_COLOR.test(instruction)) instruction = `${colorGuidance}\n${instruction}`;
+    if (round === first && setup.length) instruction = [...setup, instruction].join('\n');
+    rounds.push({ ...structuredClone(pattern), round, line, source: instruction });
   }
   return rounds;
 }
@@ -525,25 +722,85 @@ export function parsePattern(input: string): PatternResult {
 
   const rounds: PatternRound[] = [];
   const errors: PatternError[] = [];
-  const claimed = new Map<number, number>();
+  const claimed = new Map<number, PatternRound>();
+  let setup: string[] = [];
+  let foundation: number | null = null;
+  let setupLine: number | null = null;
+  let turningChain: number | null = null;
+  let colorGuidance: string | null = null;
+  let finish: string | null = null;
+  let firstLine: number | null = null;
 
-  input.split(/\r\n|\r|\n/).forEach((raw, index) => {
+  for (const [index, raw] of input.split(/\r\n|\r|\n/).entries()) {
     const source = raw.trim();
     // Blank lines, markdown code fences and # headings are skipped. Line numbers still count them.
-    if (!source || source.startsWith('```') || source.startsWith('#')) return;
+    if (!source || source.startsWith('```') || source.startsWith('#')) continue;
     const line = index + 1;
+    firstLine ??= line;
     try {
-      const parsed = parseLine(source, line, claimed);
+      if (finish) fail('the pattern already ended with the finishing instruction');
+      const chainRule = TURNING_CHAIN.exec(source);
+      if (chainRule) {
+        turningChain = parseCount(chainRule[1], 'a chain count');
+        continue;
+      }
+      if (COLOR_GUIDANCE.test(source)) {
+        colorGuidance = source;
+        continue;
+      }
+      if (/^gauge after (?:round|row|rnd|r)\s*\d+\s*:/i.test(source)) continue;
+      if (!claimed.size && /^(?:MR|continuous rounds\b.*|shoes:\s+starting chains do not count\b.*)$/i.test(source)) {
+        setup.push(source);
+        setupLine = line;
+        continue;
+      }
+      if (FINISH.test(source) && rounds.length) {
+        finish = source;
+        continue;
+      }
+      const chain = FOUNDATION.exec(source) ?? (!claimed.size ? /^ch\s*(\d+)\.?$/i.exec(source) : null);
+      const color = COLOR.exec(source);
+      if (chain || color) {
+        if (chain) {
+          if (foundation !== null) fail('use one foundation chain before a round');
+          foundation = parseCount(chain[1], 'a chain count');
+          setup.push(`Foundation: ch ${foundation}`);
+        } else if (color) {
+          setup.push(`Color ${color[1].toUpperCase()}: ${color[2]}`);
+        }
+        setupLine = line;
+        continue;
+      }
+      const title = line === firstLine
+        && /^[A-Z][A-Z0-9 &'’()]* [A-Z][A-Z0-9 &'’()]*$/.test(source)
+        && /\b(?:CROCHET|PATTERN|THROW|BLANKET|SCARF)\b/.test(source);
+      if (!HEADER.test(source) && !claimed.size && (title || METADATA.test(source))) continue;
+      const parsed = parseLine(source, line, claimed, setup, foundation, turningChain, colorGuidance);
       if (rounds.length + parsed.length > MAX_ROUNDS) {
         fail(`a pattern can have at most ${MAX_ROUNDS} rounds`);
       }
-      for (const round of parsed) claimed.set(round.round, line);
+      for (const round of parsed) claimed.set(round.round, round);
       rounds.push(...parsed);
     } catch (error) {
       if (!(error instanceof LineError)) throw error;
       errors.push({ line, text: source, message: `Line ${line}: ${error.message}` });
+    } finally {
+      if (HEADER.test(source)) {
+        setup = [];
+        foundation = null;
+        setupLine = null;
+      }
     }
-  });
+  }
 
+  if (setupLine !== null) {
+    errors.push({ line: setupLine, text: setup.at(-1)!, message: `Line ${setupLine}: add a round after this instruction` });
+    errors.sort((a, b) => a.line! - b.line!);
+  }
+  const last = rounds.at(-1);
+  if (finish && last) last.source += `\n${finish}`;
+  if (firstLine !== null && !rounds.length && !errors.length) {
+    errors.push({ line: firstLine, text: '', message: 'Add at least one round, such as R1: 6 sc' });
+  }
   return { rounds, errors };
 }
