@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { announce, mountAnnouncer } from './announcer.ts';
 import { validateBackup } from './backup.ts';
+import { isRawData } from './recovery.ts';
 import type { Backup, Project, ResumePage } from './backup.ts';
 import { downloadJson } from './download.ts';
 import { inactive } from './inactive.ts';
@@ -11,7 +12,7 @@ import { Projects } from './screens/Projects.tsx';
 import { Rounds } from './screens/Rounds.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Setup } from './screens/Setup.tsx';
-import { createProject, loadBackup, openCounterStorage, readRawData, replaceBackup, savePreference, savePreferences, saveProjectAction, whenWritesSettle } from './storage.ts';
+import { addProjects, createProject, loadBackup, openCounterStorage, readRawData, replaceBackup, savePreference, savePreferences, saveProjectAction, whenWritesSettle } from './storage.ts';
 import { watchForUpdates } from './update.ts';
 
 type Page = ResumePage | 'Settings';
@@ -84,6 +85,22 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     savePreferences(db, { lastProject, lastPage: page }).then(setPreferences, () => {});
   }, [page, lastProject]);
 
+  // Each screen gets its own title, so the tab and a screen reader say where the user is.
+  useEffect(() => {
+    document.title = `${page} · Crochet Counter`;
+  }, [page]);
+
+  // After a user chosen screen change, focus lands on the new screen's heading, so the change is spoken
+  // and the next Tab reaches the screen's content instead of the navigation again. A launch does not move focus.
+  const focusHeading = useRef(false);
+  useEffect(() => {
+    if (!focusHeading.current) return;
+    focusHeading.current = false;
+    const heading = document.querySelector<HTMLElement>('main h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+  }, [page]);
+
   // Setup reports unsaved edits here so leaving the screen can ask first.
   const setupDirty = useRef(false);
 
@@ -96,6 +113,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
   function navigate(next: Page) {
     if (next !== page && setupDirty.current && !window.confirm('Leave Setup? Your unsaved changes will be lost.')) return;
     setupDirty.current = false;
+    focusHeading.current = next !== page;
     setPage(next);
     setCue(undefined);
     setNotice('');
@@ -177,8 +195,19 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
     setBusy(true);
     try {
       let backup: Backup;
+      let data: unknown;
       try {
-        backup = validateBackup(JSON.parse(await file.text()));
+        data = JSON.parse(await file.text());
+      } catch {
+        setError('This file is invalid or uses an unsupported backup version.');
+        return;
+      }
+      if (isRawData(data)) {
+        setError('This is a saved data file, not a backup. Use Recover from saved data file below, which adds projects without replacing anything.');
+        return;
+      }
+      try {
+        backup = validateBackup(data);
       } catch {
         setError('This file is invalid or uses an unsupported backup version.');
         return;
@@ -196,6 +225,18 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
       setError('Could not restore the backup. The last saved data is shown.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Adds recovered projects. Nothing existing is touched, so no confirm is needed beyond the preview. */
+  async function addRecovered(recovered: Project[]) {
+    setError('');
+    try {
+      const added = await addProjects(db, recovered);
+      setProjects((existing) => [...existing, ...added]);
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -222,10 +263,10 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
       completedRound={cue && cue.id === project.counterId ? cue.round : null}
       tick={tick} sound={preferences.sound} keepScreenAwake={preferences.keepScreenAwake} save={async (action) => {
         const result = await save(project.counterId, action);
-        if (!result) return false;
+        if (!result) return null;
         setCue({ id: project.counterId, round: result.completedRound });
         if (action.type === 'add' || action.type === 'addBatch' || action.type === 'checkGroup') setTick((value) => value + 1);
-        return true;
+        return result;
       }} />}
     {page === 'Rounds' && project && <Rounds key={project.counterId} project={project} openCounter={() => navigate('Counter')} />}
     {page === 'Setup' && project && <Setup key={project.counterId} project={project} onDirtyChange={(dirty) => { setupDirty.current = dirty; }} save={async (name, notes, settings) => {
@@ -240,7 +281,7 @@ function App({ db, initial }: { db: IDBDatabase; initial: Backup }) {
         return false;
       }
     }} />}
-    {page === 'Settings' && <Settings preferences={preferences} busy={busy}
+    {page === 'Settings' && <Settings preferences={preferences} projects={projects} addProjects={addRecovered} busy={busy}
       setPreference={(key, value) => void changePreference(key, value)}
       exportBackup={() => void exportFile()} importBackup={(file) => void importFile(file)} />}
   </main>;

@@ -122,7 +122,7 @@ export function Setup({ project, onDirtyChange, save }: Props) {
         {rows.length > 0 && <table class="preview">
           <thead><tr><th scope="col">Round</th><th scope="col">Groups</th><th scope="col">Stitches</th></tr></thead>
           <tbody>{rows.map((row, index) => <tr key={index}>
-            <th scope="row">{row.label}{row.inMR && ' in MR'}</th><td>{row.groups}</td><td>{row.total}</td>
+            <th scope="row">{row.label}{row.inMR && ' in MR'}{row.uncounted.length > 0 && <small class="muted"> {row.uncounted.join(', ')} not counted</small>}</th><td>{row.groups}</td><td>{row.total}</td>
           </tr>)}</tbody>
         </table>}
       </section>}

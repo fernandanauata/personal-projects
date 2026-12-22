@@ -193,6 +193,19 @@ export async function replaceBackup(db: IDBDatabase, input: unknown): Promise<Ba
   });
 }
 
+/**
+ * Adds recovered projects in one transaction. It only adds: a project whose ID is already saved makes
+ * the whole add fail, so nothing is replaced and nothing is half added.
+ */
+export function addProjects(db: IDBDatabase, projects: readonly Project[]) {
+  return transact<Project[]>(db, [storeName], 'readwrite', (transaction, result) => {
+    if (!projects.every((project) => validProject(project, true))) return transaction.abort();
+    const store = transaction.objectStore(storeName);
+    for (const project of projects) store.add(project);
+    result([...projects]);
+  });
+}
+
 /** Saves several preferences in one transaction. */
 export function savePreferences(db: IDBDatabase, changes: Partial<Preferences>) {
   return transact<Preferences>(db, [preferencesStore], 'readwrite', (transaction, result) => {

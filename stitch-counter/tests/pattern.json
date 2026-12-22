@@ -119,7 +119,7 @@
       "name": "A group without a repeat is an error",
       "input": "R4: (5 sc, inc)",
       "rounds": [],
-      "errors": ["Line 1: a group needs a repeat such as x6"]
+      "errors": ["Line 1: a group needs a repeat such as x6 or 6 times"]
     },
     {
       "name": "An unclosed group is an error",
@@ -254,6 +254,58 @@
       "rounds": [
         { "round":  1, "total":  6, "boxes":  [1, 1, 4] },
         { "round":  2, "total":  9, "boxes":  [3, 3, 3] }
+      ]
+    },
+    {
+      "name": "N times repeats a group like xN",
+      "input": "R2: (sc, inc) 6 times = 18\nR3: inc 6 times\nR4: [sc, inc] 6 times (18)",
+      "rounds": [
+        { "round":  2, "total": 18, "boxes": [3, 3, 3, 3, 3, 3], "labels": ["(sc, inc)", "(sc, inc)", "(sc, inc)", "(sc, inc)", "(sc, inc)", "(sc, inc)"] },
+        { "round":  3, "total": 12, "boxes": [2, 2, 2, 2, 2, 2] },
+        { "round":  4, "total": 18, "boxes": [3, 3, 3, 3, 3, 3] }
+      ]
+    },
+    {
+      "name": "ch and sl st make no stitch and are kept as notes",
+      "input": "R2: ch 1, (sc, inc) x6, sl st = 18\nR3: sl st to join, 4 sc\nR4: 6 sc, sl st to first sc [6]",
+      "rounds": [
+        { "round":  2, "total": 18, "boxes": [3, 3, 3, 3, 3, 3], "notes": ["ch 1", "sl st"] },
+        { "round":  3, "total":  4, "boxes": [4], "notes": ["sl st"] },
+        { "round":  4, "total":  6, "boxes": [6], "notes": ["sl st"] }
+      ]
+    },
+    {
+      "name": "in next reads stitches worked, and 2 sc in next st is an increase",
+      "input": "R3: sc in next 3 st, 2 sc in next st, sc in next st = 6\nR4: inc in next 3 st, sc FLO in next 2 stitches\nR5: (2 sc in next st, sc in next st) x6 [18]",
+      "rounds": [
+        { "round":  3, "total":  6, "boxes": [3, 2, 1], "labels": ["sc in next 3 st", "2 sc in next st", "sc in next st"] },
+        { "round":  4, "total":  8, "boxes": [6, 2], "labels": ["inc in next 3 st", "sc FLO in next 2 st"] },
+        { "round":  5, "total": 18, "boxes": [3, 3, 3, 3, 3, 3] }
+      ]
+    },
+    {
+      "name": "A total in square brackets reads like a total in parentheses",
+      "input": "R6: (2 sc in next st, sc) 6 times [18] in MR\nR7: 6 sc [6 sts] [note]\nR8: 6 sc [7]",
+      "rounds": [
+        { "round":  6, "total": 18, "boxes": [3, 3, 3, 3, 3, 3], "inMR": true },
+        { "round":  7, "total":  6, "boxes": [6], "notes": ["note"] }
+      ],
+      "errors": ["Line 3: adds up to 6, not 7"]
+    },
+    {
+      "name": "Unclear ch, sl st, times and in next wording is an error",
+      "input": "R1: 6 times\nR2: (sc, inc), 6 times\nR3: ch\nR4: 6 sl st\nR5: (sc, ch 1) x6\nR6: ch 5, 4 sc = 9\nR7: 2 sc in next 3 st\nR8: dec in next 2 st\nR9: [18] 6 sc",
+      "rounds": [],
+      "errors": [
+        "Line 1: \"6 times\" goes right after a group, such as (sc, inc) 6 times",
+        "Line 2: a group needs a repeat such as x6 or 6 times",
+        "Line 3: ch needs a count, such as ch 1",
+        "Line 4: \"6 sl st\" is unclear. A slip stitch that joins is not counted and is written sl st. To count worked slip stitches, write st",
+        "Line 5: \"ch 1\": ch is not counted, and it cannot go inside a group or take a repeat. Write it on its own, such as ch 1",
+        "Line 6: adds up to 4, not 9. ch and sl st are not counted, so leave them out of the total",
+        "Line 7: \"2 sc in next 3 st\" is unclear. Write (2 sc in next st) x3, or sc in next 3 st",
+        "Line 8: \"dec in next 2 st\" is unclear, because dec works over 2 stitches. Write dec alone, such as 3 dec",
+        "Line 9: a total in square brackets goes at the end of the line, such as [18]"
       ]
     }
   ]

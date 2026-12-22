@@ -1,6 +1,6 @@
 # Crochet Counter handoff
 
-Current state as of December 16, 2026, after session C6. Read this first. The full session by session history is in the [session log](session%2Dlog.md); where the two differ, this file is current. App paths are relative to `stitch-counter/`.
+Current state as of December 22, 2026, after the local v1.6 browser review. Read this first. The full session by session history is in the [session log](session%2Dlog.md); where the two differ, this file is current. App paths are relative to `stitch-counter/`.
 
 ## 1. Project overview
 
@@ -133,17 +133,16 @@ Current state as of December 16, 2026, after session C6. Read this first. The fu
 
 ## 6. Known limitations
 
-* **Pattern syntax not supported:** `6 times` repeats, `sc in next 3 st`, `2 sc in next st`, `ch` and `sl st` as steps, multi word stitch names, loop markers on a whole group, `in MR` mid line, a total in square brackets like `[18]` (kept as an unchecked note), and whole multi piece patterns in one paste.
-* **"All N rounds done"** uses the highest round number, so a pattern with a gap (R1, R2, R4) says "All 4 rounds".
-* **Saved data download** cannot be imported back by the app yet.
-* **Accessibility gaps** (from [the review](../ACCESSIBILITY_REVIEW.md), status at its top): count announcements (A6), pattern errors not linked to the text box or announced (A8, batch 3), saving and failed states next to counting controls (A7, batch 4), per screen titles and focus on navigation including Rounds to Counter (A11), per project button names (A12), a persistent format hint (A14), nav reflow (A19), nav landmark (A20). No screen reader test has been done.
+* **Pattern syntax still unsupported:** multi word stitch names, loop markers on a whole group, `in MR` mid line, a total in square brackets like `[18]` (kept as an unchecked note), and whole multi piece patterns in one paste.
+* **Round gaps:** the counter visits missing round numbers using the default target. The completion message counts only rounds defined in the pattern.
+* **Accessibility:** count announcements and Read current count are implemented locally. Actual VoiceOver speech, keyboard navigation, and the remaining items in [the accessibility review](../ACCESSIBILITY_REVIEW.md) still need a device pass.
 * **Technical debt.** No UI test harness (screens are checked by hand or in the browser pane). `duplicate` skips validation. WebKit can evict web app data, so backups matter.
 
 ## 7. Roadmap
 
 * **Done:** Phase 1 counting, offline, screens, F1, C1 to C6 code.
-* **Now:** finish Phase A. The C6 field trial on iPhone, then the next implementation session (see section 11).
-* **Next:** v1.6 with count announcements; the deferred accessibility test pass, which must happen before Phase 1 is called complete or before Phase 2, whichever comes first.
+* **Now:** finish Phase A. Review and release the local v1.6 batch with approval, then run the iPhone field trial.
+* **Next:** The deferred accessibility test pass, which must happen before Phase 1 is called complete or before Phase 2, whichever comes first.
 * **Later, in order:** P pieces, D counting comfort, E project life, V pattern viewer, G tools and stash ([roadmap](roadmap.md)), then H native apps, starting with a Capacitor wrapper on iPhone ([native apps](native%2Dapps.md)). T pattern translator is on hold until the app is monetized or a free model can read patterns.
 * **Phase 2, Apple Watch:** standalone SwiftUI counter with haptics, reusing the fixtures. Decide standalone or synced, and weekly reinstall or a paid developer account, before starting.
 * **Phase 3, ESP32:** tactile counter with an OLED and buttons, reusing the fixtures. Choose the board, buttons, battery goal and whether to add a foot pedal first.
@@ -151,7 +150,7 @@ Current state as of December 16, 2026, after session C6. Read this first. The fu
 
 ## 8. Testing
 
-* **Automated:** 133 tests. `tests/counter.test.mjs` 25, `pattern.test.mjs` 66, `rounds.test.mjs` 21, `storage.test.mjs` 17, `patternPreview.test.mjs` 3, `announcer.test.mjs` 1.
+* **Automated:** All 155 tests passed and the production build passed TypeScript and Vite checks during the v1.6 review. The C6 test breakdown was `tests/counter.test.mjs` 25, `pattern.test.mjs` 66, `rounds.test.mjs` 21, `storage.test.mjs` 17, `patternPreview.test.mjs` 3, `announcer.test.mjs` 1.
 * **Shared fixtures for ports** ([format guide](../tests/FIXTURES.md)): `pattern.json` 38 cases, `transitions.json` 14 cases, `rounds.json` 5 row and 4 launch cases, and `v1-backup.json`, the synthetic migration backup.
 * **Local pattern samples.** `pattern-samples/` (ignored by git) holds `head-f.json`, `rat-tote.json`, `teeth.json`, `validate.py` and a README for the future translator. `rat-tote.json` reproduces a paid pattern: never commit or copy its text into the repo. Pull round lines from them in a scratch script to check parser changes for regressions. The Monster Squig file used in C1 to C4 is no longer in Downloads.
 * **Browser checks.** The browser pane cannot register service workers. Start the dev server from `.claude/launch.json` (port 5179) and open the Pages path. Use a separate test project, since the dev origin keeps its own data.
@@ -178,7 +177,7 @@ Current state as of December 16, 2026, after session C6. Read this first. The fu
 ## 9. Repository status
 
 * **Repo and branch.** `stitch-counter/` inside `fernandanauata/personal-projects`, branch `main`.
-* **Unpushed:** 8 commits on top of `origin/main` (`20a7bcb`): `648da7a` (C5) and the seven C6 commits `1c9478e` to `b216d83`, plus this handoff commit. Nothing is deployed since `20a7bcb`, whose app code matches `9384743` (v1.5).
+* **Unpushed:** Local main includes C5, C6, and the reviewed v1.6 batch after the local origin/main reference at `20a7bcb`. The last recorded deployment is v1.5.
 * **Uncommitted, other projects:** `audio-transcriber/` changes and `gatherly/` in the parent repo belong to other work. Stage only `stitch-counter/` paths.
 * **Temporary artifacts.** `stitch-counter/.claude/launch.json` is untracked (preview server config for port 5179); keep it or add it to `.gitignore`, the user's call. The dev origin's local data holds test projects "C6 focus check" and "Test teeth". `dist/` is ignored.
 * **Before pushing** C5 and C6: export a backup from the installed app on the phone and keep it, because the push changes resume preferences and validation.
@@ -193,29 +192,22 @@ Current state as of December 16, 2026, after session C6. Read this first. The fu
 
 ## 11. Next session
 
-**Decisions the user owns.**
+### v1.6 browser review
 
-1. Should Import accept the saved data download, to finish the recovery path?
-2. Should "All N rounds done" count pattern rounds instead of using the highest round number?
-3. Which unsupported wording to add (section 6), and whether `2 sc in next st` should read as an increase.
-4. Should a group check that does not finish the round move focus to the next group?
-5. Bump to v1.6 with this batch, or with count announcements?
-6. Open since December 12: a visual celebration when the pattern finishes, and whether a round change also speaks the next round's instruction.
-7. Keep or ignore `.claude/launch.json`.
+* **Pattern setup:** A synthetic R1, R2 and R4 pattern previewed 4, 3 and 1 stitches. The preview showed chain and joining slip stitch as notes. It accepted a repeat written as `2 times`, `2 sc in next st`, and `sc in next 3 st`. An ambiguous `2 sc in next 3 st` showed a line specific error with suggested rewrites.
+* **Counter:** Auto advance moved from R1 to R2. Undo restored R1 at 1 of 4 stitches. R3 used the default target of 24. Finishing R4 showed and announced “All 3 rounds done.”
+* **Recovery:** Settings showed v1.6 and a separate saved data picker. A synthetic file showed two eligible projects and one damaged record. Deselecting one eligible project and confirming added only the selected project at R3, stitch 2 of 24. The existing project and both visible preference values stayed as they were. Undo restored stitch 1 and reload reopened at that count.
+* **Announcements:** Read current count populated the browser status region with the round, count, and remaining stitches. The completion and recovery messages also reached that region. Actual VoiceOver speech and focus behavior on iPhone remain pending.
+* **Coverage:** Local browser with synthetic data. The load error download, offline behavior, and the installed iPhone app remain to be verified. The two synthetic projects are in local browser storage.
 
-**Recommended order**, matching the instructions the user will send:
+### Next step
 
-1. Data recovery: import of the saved data download, with validation and a confirm step.
-2. Round numbering: the "All N rounds" count, and any related gap handling.
-3. Pattern compatibility: the wording the user picks, checked against the fixtures and the local samples.
-4. Accessibility: v1.6 count announcements, then batch 3 pattern errors; Rounds to Counter focus if it fits.
-5. Versioning: bump `package.json` to 1.6.0 so Settings reads v1.6.
-6. Final verification: tests, build, browser pane checks, update this handoff, then ask before committing, pushing and deploying. After the deploy, the user runs the field trial and the deferred accessibility pass on the phone.
+Get separate approval to push the reviewed batch. Before pushing, export and keep a backup from the installed iPhone app. After deployment, run the field trial and VoiceOver pass. The field trial itself is faster for the owner to do on the installed app.
 
 ## Context budget
 
-Estimate new visible model context per fresh session: prompts, repo instructions, file reads, output, tool calls, diffs and test output, not the platform baseline or hidden reasoning. Measure growth with the same counter at start and end when available, and mark it unavailable otherwise. No session so far could measure it.
+Estimate new visible model context per fresh session: prompts, repo instructions, file reads, output, tool calls, diffs and test output, not the platform baseline or hidden reasoning. Measure growth with the same counter at start and end when available, and mark it unavailable otherwise. Actual context growth for the v1.6 review was unavailable.
 
 ## Version label
 
-Settings shows "v{major}.{minor} · {short commit}". The version lives in `package.json`. Bump the minor version for each batch the user reviews, and the major version at each phase. Current: v1.5 (Phase 1).
+Settings shows "v{major}.{minor} · {short commit}". The version lives in `package.json`. Bump the minor version for each batch the user reviews, and the major version at each phase. Current working tree: v1.6 (Phase 1). Last recorded deployment: v1.5.

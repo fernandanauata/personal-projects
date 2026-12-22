@@ -22,6 +22,22 @@ export const STITCH_MADE: Readonly<Record<string, number>> = {
   dc2tog: 1,
 };
 
+/** Stitches that use two stitches of the round below to make one. They cannot take "in next". */
+const WORKS_OVER_TWO = new Set(['dec', 'invdec', 'sc2tog', 'hdc2tog', 'dc2tog']);
+
+/**
+ * Steps that make no stitch: a chain such as "ch 1", and a slip stitch that joins the round. They are
+ * read, kept as notes and never counted. A slip stitch worked as a stitch must be written another way.
+ */
+const UNCOUNTED = /^(?:ch\s*(\d+)|sl\s*st(?:\s+to\s+(?:join|(?:the\s+)?first\s+(?:st|sc|stitch)))?)$/i;
+
+/** The normalized note for an uncounted step such as "ch 1" or "sl st", or null for any other text. */
+export function uncountedStep(text: string): string | null {
+  const match = UNCOUNTED.exec(text.trim());
+  if (!match) return null;
+  return match[1] === undefined ? 'sl st' : `ch ${parseCount(match[1], 'a chain count')}`;
+}
+
 export type Loop = 'FLO' | 'BLO';
 
 export interface StitchStep {
@@ -141,7 +157,15 @@ function maskNotes(text: string, notes: string[]): string {
       if (end < 0) fail('missing ] to close a note');
       const inner = text.slice(i + 1, end);
       if (inner.includes('[')) fail('notes cannot contain [');
-      const repeated = REPEAT_AFTER.test(text.slice(end + 1));
+      const rest = text.slice(end + 1);
+      const repeated = REPEAT_AFTER.test(rest);
+      // A number alone in square brackets is the round's total, like (18). It goes at the end.
+      if (!repeated && /^\d+\s*(?:sts?|stitches)?$/i.test(inner.trim())) {
+        if (!BRACKET_TOTAL_END.test(rest)) fail('a total in square brackets goes at the end of the line, such as [18]');
+        out += `(${inner.trim()})`;
+        i = end + 1;
+        continue;
+      }
       if (repeated && /[()]/.test(inner)) fail('nested groups are not allowed');
       if (repeated && readsAsStitches(inner)) {
         out += `(${inner})`;
@@ -171,9 +195,11 @@ function splitNotes(text: string, notes: string[]): { text: string; found: strin
   return { text: rest.replace(/\s+/g, ' ').trim(), found };
 }
 
-const REPEAT_AFTER = /^\s*[x×*]\s*\d+/i;
+const REPEAT_AFTER = /^\s*(?:[x×*]\s*\d+|\d+\s*times?\b)/i;
 // "in MR", "into MR", "in a magic ring" and "in a magic loop" all mean the round starts in a magic ring.
 const MAGIC_RING = String.raw`(?:in|into)\s+(?:an?\s+|the\s+)?(?:MR|magic\s+ring|magic\s+loop)`;
+// Only notes, "in MR" and a final period may follow a total in square brackets.
+const BRACKET_TOTAL_END = new RegExp(String.raw`^(?:\s*\[[^\]]*\])*(?:\s+${MAGIC_RING})?\s*\.?\s*$`, 'i');
 const IN_MR = new RegExp(String.raw`(^|\s)${MAGIC_RING}\s*$`, 'i');
 // A total in parentheses at the end, with any notes and an "in MR" after it.
 const BARE_TOTAL = new RegExp(String.raw`^(.*?)\(\s*(\d+)\s*(?:sts?|stitches)?\s*\)((?:\s*\u0001\d+\u0002)*(?:\s+${MAGIC_RING})?)\s*$`, 'is');
@@ -202,18 +228,42 @@ function parseCount(digits: string, what: string): number {
  * after the stitch, as in "6 sc" or "sc 6", but not both.
  */
 function readStep(text: string): ReadStep {
-  const match = /^(?:(\d+)\s*)?([a-z][a-z0-9]*)(?:\s+(\d+))?(?:\s+(flo|blo))?(\s+in\s+(?:each|every)\s+(?:st|stitch))?(\s+around)?$/i.exec(text);
+  if (/^\d+\s*times?$/i.test(text)) fail(`"${text}" goes right after a group, such as (sc, inc) ${text}`);
+  if (/^ch$/i.test(text)) fail('ch needs a count, such as ch 1');
+  if (/^(?:\d+\s*)?(?:ch|chain)\b/i.test(text)) {
+    fail(`"${text}": ch is not counted, and it cannot go inside a group or take a repeat. Write it on its own, such as ch 1`);
+  }
+  if (/^(?:\d+\s*)?sl\s*st\b/i.test(text)) {
+    fail(`"${text}" is unclear. A slip stitch that joins is not counted and is written sl st. To count worked slip stitches, write st`);
+  }
+  const match = /^(?:(\d+)\s*)?([a-z][a-z0-9]*)(?:\s+(\d+))?(?:\s+(flo|blo))?(\s+in\s+(?:each|every)\s+(?:st|stitch))?(\s+in\s+(?:the\s+)?next\s+(?:(\d+)\s+)?(?:sts?|stitch(?:es)?))?(\s+around)?$/i.exec(text);
   if (!match) fail(`can't read "${text}"`);
-  const [, before, word, after, loopWord, eachStitch, around] = match;
+  const [, before, word, after, loopWord, eachStitch, nextPart, nextCount, around] = match;
   const stitch = word.toLowerCase();
   const output = STITCH_MADE[stitch];
   if (output === undefined) fail(`unknown stitch ${word}`);
   if (before !== undefined && after !== undefined) fail(`give the count once, such as ${before} ${stitch}`);
+  const loop = loopWord ? (loopWord.toUpperCase() as Loop) : null;
+  if (nextPart) {
+    if (eachStitch || around) fail(`"${text}" is unclear. Use in next or in each, not both`);
+    if (after !== undefined) fail(`"${text}" is unclear. Write ${after} ${stitch} in next st, or ${stitch} in next ${after} st`);
+    if (WORKS_OVER_TWO.has(stitch)) fail(`"${text}" is unclear, because ${stitch} works over 2 stitches. Write ${stitch} alone, such as 3 ${stitch}`);
+    // "2 sc in next 3 st" could mean 2 sc in each of the 3 stitches, so it is never read as one total.
+    if (before !== undefined && nextCount !== undefined) {
+      fail(`"${text}" is unclear. Write (${before} ${stitch} in next st) x${nextCount}, or ${stitch} in next ${nextCount} st`);
+    }
+    const stitches = nextCount === undefined ? undefined : parseCount(nextCount, 'a stitch count');
+    const worked = stitches ?? (before === undefined ? 1 : parseCount(before, 'a stitch count'));
+    const lead = before === undefined ? '' : `${worked} `;
+    return {
+      text: `${lead}${stitch}${loop ? ` ${loop}` : ''} in next ${stitches === undefined ? '' : `${stitches} `}st`,
+      count: worked, stitch, loop, made: worked * output, around: false, countMissing: false,
+    };
+  }
   const digits = before ?? after;
   // "2 sc in each st" means 2 sc into every stitch, which is an increase, so it is never read as 2 sc.
   if (eachStitch && digits !== undefined) fail(`"${text}" is unclear. Write inc around = 12, or 12 sc`);
   const count = digits === undefined ? 1 : parseCount(digits, 'a stitch count');
-  const loop = loopWord ? (loopWord.toUpperCase() as Loop) : null;
   const normalized = `${digits === undefined ? '' : `${count} `}${stitch}${loop ? ` ${loop}` : ''}`;
   return {
     text: normalized, count, stitch, loop, made: count * output,
@@ -254,9 +304,9 @@ function splitTopLevel(text: string): string[] {
 function parseItem(text: string, notes: string[]): GroupItem | SingleItem {
   if (!text.startsWith('(')) {
     // A single stitch with a repeat, such as "inc x6", is a group of one stitch.
-    const repeated = /^(.*?)\s*[x×*]\s*(\d+)$/i.exec(text);
+    const repeated = /^(.*?)(?:\s*[x×*]\s*(\d+)|\s+(\d+)\s*times?)$/i.exec(text);
     if (repeated && repeated[1]) {
-      const repeat = parseCount(repeated[2], 'a repeat count');
+      const repeat = parseCount(repeated[2] ?? repeated[3], 'a repeat count');
       const step = parseStitch(repeated[1].trim());
       return {
         kind: 'group',
@@ -275,10 +325,10 @@ function parseItem(text: string, notes: string[]): GroupItem | SingleItem {
   const inner = text.slice(1, close).trim();
   const after = text.slice(close + 1).trim();
   if (!inner) fail('a group needs stitches inside the parentheses');
-  if (!after) fail('a group needs a repeat such as x6');
-  const match = /^[x×*]\s*(\d+)$/i.exec(after);
+  if (!after) fail('a group needs a repeat such as x6 or 6 times');
+  const match = /^(?:[x×*]\s*(\d+)|(\d+)\s*times?)$/i.exec(after);
   if (!match) fail(`can't read "${text}"`);
-  const repeat = parseCount(match[1], 'a repeat count');
+  const repeat = parseCount(match[1] ?? match[2], 'a repeat count');
   const steps = inner.split(',').map((part) => {
     const trimmed = part.trim();
     if (!trimmed) fail('empty item, check for extra commas');
@@ -363,8 +413,17 @@ function parseBody(body: string): ParsedBody {
   const onlyNotes = pieces.every((piece) => !splitNotes(piece, notes).text);
   if (onlyNotes) fail('no stitches');
 
+  let skipped = false;
   for (const piece of pieces) {
-    const { text, found } = splitNotes(piece, notes);
+    let { text, found } = splitNotes(piece, notes);
+    // ch and sl st make no stitch, so they join the notes of the item beside them.
+    const uncounted = text ? uncountedStep(text) : null;
+    if (uncounted) {
+      notes.push(uncounted);
+      found = [...found, uncounted];
+      text = '';
+      skipped = true;
+    }
     if (!text) {
       if (found.length === 0) fail('empty item, check for extra commas');
       const previous = items[items.length - 1];
@@ -375,6 +434,7 @@ function parseBody(body: string): ParsedBody {
     items.push(parseItem(text, [...leading, ...found]));
     leading = [];
   }
+  if (!items.length) fail('no stitches');
   resolveAround(items, declared);
 
   let boxCount = 0;
@@ -410,7 +470,9 @@ function parseBody(body: string): ParsedBody {
     }
   });
 
-  if (declared !== null && declared !== position) fail(`adds up to ${position}, not ${declared}`);
+  if (declared !== null && declared !== position) {
+    fail(`adds up to ${position}, not ${declared}${skipped ? '. ch and sl st are not counted, so leave them out of the total' : ''}`);
+  }
   return { items, checkboxes, total: position, inMR, notes: notes.filter(Boolean) };
 }
 

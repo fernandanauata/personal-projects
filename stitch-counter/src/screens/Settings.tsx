@@ -1,18 +1,21 @@
-import type { Preferences } from '../backup.ts';
+import type { Preferences, Project } from '../backup.ts';
 import { inactive } from '../inactive.ts';
+import { Recovery } from './Recovery.tsx';
 
 declare const __VERSION__: string;
 declare const __BUILD_ID__: string;
 
 interface Props {
   preferences: Preferences;
+  projects: readonly Project[];
+  addProjects: (projects: Project[]) => Promise<boolean>;
   busy: boolean;
   setPreference: (key: 'sound' | 'keepScreenAwake', value: boolean) => void;
   exportBackup: () => void;
   importBackup: (file: File) => void;
 }
 
-export function Settings({ preferences, busy, setPreference, exportBackup, importBackup }: Props) {
+export function Settings({ preferences, projects, addProjects, busy, setPreference, exportBackup, importBackup }: Props) {
   // While importing, every control is inactive. Preventing the click also stops a toggle or file picker.
   const blocked = inactive(busy, 'why-import');
   const block = (event: Event) => { if (busy) event.preventDefault(); };
@@ -32,6 +35,7 @@ export function Settings({ preferences, busy, setPreference, exportBackup, impor
           if (file && !busy) importBackup(file);
         }} /></label>
       </section>
+      <Recovery projects={projects} blocked={busy} add={addProjects} />
       <p class="build">{__VERSION__} · {__BUILD_ID__}</p>
     </div>
   </>;

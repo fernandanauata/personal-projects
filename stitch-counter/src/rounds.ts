@@ -1,5 +1,5 @@
 import type { Preferences, Project, ResumePage } from './backup.ts';
-import { getProgress, lastPatternRound } from './counter.ts';
+import { getProgress, lastPatternRound, patternRoundCount } from './counter.ts';
 
 export type RoundStatus = 'done' | 'current' | 'upcoming';
 
@@ -55,4 +55,10 @@ export function resolveLaunch(projects: readonly Project[], { lastProject, lastP
   if (remembered) return { id: remembered.counterId, page: lastPage };
   const first = projects.find(({ archived }) => !archived);
   return first ? { id: first.counterId, page: 'Counter' } : { page: 'Projects' };
+}
+
+/** "All 3 rounds done". Counts the rounds in the pattern, not the highest label, so R1, R2, R4 is 3. */
+export function allRoundsDone(project: Project): string {
+  const count = patternRoundCount(project.settings);
+  return `All ${count} ${count === 1 ? 'round' : 'rounds'} done`;
 }

@@ -22,3 +22,8 @@ test('Rows only cover lines that parsed', () => {
   assert.equal(result.errors.length, 1);
   assert.deepEqual(previewRows(result.rounds).map((row) => row.label), ['R1']);
 });
+
+test('ch and sl st are listed as not counted', () => {
+  const { rounds } = parsePattern('R1: ch 1, 6 sc, sl st\nR2: 6 sc [a note]');
+  assert.deepEqual(previewRows(rounds).map((row) => row.uncounted), [['ch 1', 'sl st'], []]);
+});

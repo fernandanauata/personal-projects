@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { announce } from '../announcer.ts';
+import { announcementFor, currentCountText } from '../announcements.ts';
 import type { Project } from '../backup.ts';
-import { focusAfterRoundChange, getProgress, lastPatternRound } from '../counter.ts';
+import { focusAfterRoundChange, getProgress } from '../counter.ts';
 import type { CounterAction } from '../counter.ts';
 import { inactive } from '../inactive.ts';
-import { extraRound } from '../rounds.ts';
+import { allRoundsDone, extraRound } from '../rounds.ts';
 import { useScreenWakeLock } from '../wakeLock.ts';
 
 interface Props {
@@ -13,7 +14,8 @@ interface Props {
   tick: number;
   sound: boolean;
   keepScreenAwake: boolean;
-  save: (action: CounterAction) => Promise<boolean>;
+  /** Resolves to the saved project and the round the action finished, or null when it was not saved. */
+  save: (action: CounterAction) => Promise<{ project: Project; completedRound: number | null } | null>;
 }
 
 export function Counter({ project, completedRound, tick, sound, keepScreenAwake, save }: Props) {
@@ -30,8 +32,8 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
   // When a tap finishes the pattern, Add stitch goes away, so focus moves to the panel that replaces it.
   useEffect(() => {
     if (!patternFinished || completedRound === null) return;
+    // The panel is spoken by the focus move. The count announcement below says "Pattern complete" once.
     finishedPanel.current?.focus();
-    announce(`Pattern complete. All ${lastPatternRound(project.settings)} rounds done.`);
   }, [patternFinished, completedRound, tick]);
 
   const boxes = patternRound?.checkboxes ?? [];
@@ -65,10 +67,30 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
     element?.focus({ preventScroll: true });
   }, [round]);
 
-  function act(action: CounterAction) {
+  // The position as last saved, so a quick second tap compares with the one before it.
+  const lastSaved = useRef(project.position);
+  async function act(action: CounterAction) {
     setUnchecked('');
     if (action.type !== 'checkGroup') checkedIn.current = null;
-    return save(action);
+    const result = await save(action);
+    if (!result) return null;
+    const saved = getProgress(result.project);
+    const message = announcementFor({
+      action: action.type, before: lastSaved.current, after: result.project.position, completedRound: result.completedRound,
+      patternFinished: saved.patternFinished, allDone: allRoundsDone(result.project),
+      extraNumber: extraRound(result.project)?.number ?? null, target: saved.target,
+    });
+    lastSaved.current = result.project.position;
+    if (message) announce(message);
+    return result;
+  }
+
+  function readCount() {
+    announce(currentCountText({
+      round, extraNumber: extra?.number ?? null, count, target, remaining, overage, groups: boxes.length,
+      groupsDone: boxes.length ? (currentGroup < 0 ? boxes.length : currentGroup) : null,
+      patternFinished, allDone: allRoundsDone(project),
+    }));
   }
 
   async function uncheck(index: number) {
@@ -104,7 +126,7 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
     <h1>{project.name}</h1>
     <p>Round {round}{extra && <> <span class="badge">Extra round {extra.number}</span></>}</p>
     {extra && <p class="muted">Not part of the pattern, which ended at R{extra.lastPatternRound}.</p>}
-    <output>{count} of {target} stitches</output>
+    <p class="count">{count} of {target} stitches</p>
     <p>{remaining} remaining{overage > 0 && `, ${overage} over target`}</p>
     {patternRound && <p style={{ overflowWrap: 'anywhere' }}>{patternRound.source}</p>}
     {boxes.length > 0 && <section aria-label="Round checklist">
@@ -141,11 +163,11 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
       {/* Below the list, so it never covers or moves the focused group. */}
       {unchecked && <p class="muted">{unchecked}</p>}
     </section>}
-    <p class="cue" role="status">{completedRound !== null && !patternFinished && `Round ${completedRound} complete`}</p>
+    <p class="cue">{completedRound !== null && !patternFinished && `Round ${completedRound} complete`}</p>
     {patternFinished
       ? <div class="add finished" ref={finishedPanel} tabIndex={-1}>
         <strong>Pattern complete</strong>
-        <span>All {lastPatternRound(project.settings)} rounds done</span>
+        <span>{allRoundsDone(project)}</span>
       </div>
       : <button class="add" ref={addButton} onClick={() => void add({ type: 'add' })}>
         <span key={tick} class={tick ? 'tap' : ''}>Add stitch</span>
@@ -155,6 +177,7 @@ export function Counter({ project, completedRound, tick, sound, keepScreenAwake,
         {remaining > 0 && remaining < 10 ? `Add remaining ${remaining}` : '+10 stitches'}
       </button>}
       <button {...inactive(!project.history.length, 'why-undo')} onClick={() => { if (project.history.length) void act({ type: 'undo' }); }}>Undo</button>
+      <button onClick={readCount}>Read current count</button>
       <button onClick={() => void act({ type: 'nextRound' })}>{patternFinished ? 'Keep counting' : 'Next round'}</button>
       <button {...inactive(!count, 'why-reset')} onClick={() => {
         if (count && window.confirm('Reset the current round to zero stitches?')) void act({ type: 'resetRound' });

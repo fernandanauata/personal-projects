@@ -76,6 +76,11 @@ export function lastPatternRound(settings: CounterSettings): number {
   return settings.pattern?.rounds.reduce((last, entry) => Math.max(last, entry.round), 0) ?? 0;
 }
 
+/** How many rounds the pattern has. Round labels may skip, as in R1, R2, R4, so this is not the last label. */
+export function patternRoundCount(settings: CounterSettings): number {
+  return settings.pattern?.rounds.length ?? 0;
+}
+
 export function getProgress({ position, settings }: CounterState) {
   const patternRound = patternRoundAt(settings, position.round);
   const target = patternRound?.total ?? settings.defaultTarget;

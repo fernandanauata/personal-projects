@@ -1,3 +1,4 @@
+import { uncountedStep } from './pattern.ts';
 import type { PatternRound } from './pattern.ts';
 
 export interface PreviewRow {
@@ -8,6 +9,8 @@ export interface PreviewRow {
   /** Stitches made in one round of this row. */
   total: number;
   inMR: boolean;
+  /** ch and sl st steps in the line. They make no stitch, so the preview says they are not counted. */
+  uncounted: string[];
   /** Source line, trimmed. */
   source: string;
 }
@@ -24,6 +27,7 @@ export function previewRows(rounds: PatternRound[]): PreviewRow[] {
       groups: first.checkboxes.length,
       total: first.total,
       inMR: first.inMR,
+      uncounted: first.notes.filter((note) => uncountedStep(note) !== null),
       source: first.source,
     });
   };

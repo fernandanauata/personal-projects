@@ -5,7 +5,7 @@ import fixtures from './rounds.json' with { type: 'json' };
 import { validateBackup } from '../src/backup.ts';
 import { createCounter, transition } from '../src/counter.ts';
 import { parsePattern } from '../src/pattern.ts';
-import { extraRound, resolveLaunch, resumeText, roundRows } from '../src/rounds.ts';
+import { allRoundsDone, extraRound, resolveLaunch, resumeText, roundRows } from '../src/rounds.ts';
 import { createProject, loadBackup, openCounterStorage, replaceBackup, savePreferences } from '../src/storage.ts';
 
 const prefs = { sound: false, keepScreenAwake: true, lastProject: null, lastPage: 'Counter' };
@@ -142,4 +142,19 @@ test('an extra round after the pattern is numbered apart from the pattern rounds
   assert.equal(extraRound(project(text, { round: 4, count: 18 })), null);
   assert.equal(extraRound(project(null, { round: 9, count: 0 })), null);
   assert.deepEqual(extraRound(project(text, { round: 6, count: 2 })), { round: 6, number: 2, lastPatternRound: 4, target: 24 });
+});
+
+test('All N rounds done counts the rounds in the pattern, not the highest label', () => {
+  assert.equal(allRoundsDone(project('R1: 6 sc\nR2: 12 sc\nR4: 18 sc', { round: 4, count: 18 })), 'All 3 rounds done');
+  assert.equal(allRoundsDone(project('R5 to R7: 6 sc', { round: 7, count: 6 })), 'All 3 rounds done');
+  assert.equal(allRoundsDone(project('R9: 6 sc', { round: 9, count: 6 })), 'All 1 round done');
+});
+
+test('a gap in the labels keeps the labels, finishes on the last round and counts extra rounds from it', () => {
+  const gap = project('R1: 6 sc\nR2: 12 sc\nR4: 18 sc', { round: 4, count: 18 });
+  assert.equal(resumeText(gap), 'Pattern complete');
+  assert.deepEqual(roundRows(gap).map(({ round, status }) => `${round}:${status}`), ['1:done', '2:done', '4:done']);
+  const past = { ...gap, position: { round: 5, count: 3 } };
+  assert.equal(extraRound(past).number, 1);
+  assert.equal(extraRound(past).lastPatternRound, 4);
 });
